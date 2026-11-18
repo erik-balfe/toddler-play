@@ -105,6 +105,7 @@ class MainActivity : ComponentActivity(), KioskHost {
             addJavascriptInterface(KioskBridge(this@MainActivity), "AndroidKiosk")   // must exist before the page loads
         }
         webView = wv
+        liveWebView = wv
         root.addView(wv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         wv.loadUrl(AssetUrls.START)
     }
@@ -121,7 +122,7 @@ class MainActivity : ComponentActivity(), KioskHost {
     }
     override fun onResume() { super.onResume(); webView?.onResume(); webView?.resumeTimers() }
     override fun onPause() { webView?.onPause(); super.onPause() }
-    override fun onDestroy() { webView?.let { root.removeView(it); it.destroy() }; webView = null; super.onDestroy() }
+    override fun onDestroy() { if (liveWebView === webView) liveWebView = null; webView?.let { root.removeView(it); it.destroy() }; webView = null; super.onDestroy() }
 
     // ---------- lock task / device owner ----------
     private fun configureDeviceOwner() {
@@ -156,6 +157,9 @@ class MainActivity : ComponentActivity(), KioskHost {
     @VisibleForTesting fun webViewForTest(): WebView? = webView
 
     companion object {
+        /** Test hook: the live WebView, readable without going through the (possibly never-idle) main looper. */
+        @Volatile @VisibleForTesting var liveWebView: WebView? = null
+
         private const val TAG = "ToddlerPlay"
         /** Tests / provisioning scripts can launch with this extra to go straight to play. */
         const val EXTRA_SKIP_SETUP = "skip_setup"

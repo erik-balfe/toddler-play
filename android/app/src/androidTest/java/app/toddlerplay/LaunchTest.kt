@@ -1,7 +1,8 @@
 package app.toddlerplay
 
 import android.content.Intent
-import androidx.test.core.app.ActivityScenario
+import android.os.Handler
+import android.os.Looper
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -9,26 +10,39 @@ import org.junit.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/** Launches the real activity on an emulator and checks that the bundled web app loaded inside the WebView. */
+/**
+ * Launches the real activity on an emulator and checks that the bundled web app loaded inside the WebView.
+ * The page animates continuously, so the main looper is never idle: we avoid ActivityScenario.onActivity
+ * (it waits for idle) and talk to the WebView through plain Handler posts instead.
+ */
 class LaunchTest {
-    private fun js(scenario: ActivityScenario<MainActivity>, script: String): String {
+    private val main = Handler(Looper.getMainLooper())
+
+    private fun js(script: String): String {
         var out = ""
         val latch = CountDownLatch(1)
-        scenario.onActivity { a -> a.webViewForTest()!!.evaluateJavascript(script) { out = it ?: ""; latch.countDown() } }
-        assertTrue("JS callback", latch.await(10, TimeUnit.SECONDS))
+        main.post {
+            val wv = MainActivity.liveWebView
+            if (wv == null) { out = "<no webview>"; latch.countDown() }
+            else wv.evaluateJavascript(script) { out = it ?: ""; latch.countDown() }
+        }
+        assertTrue("JS callback for: $script", latch.await(15, TimeUnit.SECONDS))
         return out.trim('"')
     }
 
-    @Test fun webAppLoadsAndBridgeIsPresent() {
+    @Test(timeout = 240_000) fun webAppLoadsAndBridgeIsPresent() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        val intent = Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_SKIP_SETUP, true)
-        ActivityScenario.launch<MainActivity>(intent).use { sc ->
-            var scene = ""
-            for (i in 0 until 40) { scene = js(sc, "document.body.dataset.scene || ''"); if (scene.isNotEmpty() && scene != "null") break; Thread.sleep(500) }
-            assertTrue("a scene is rendered, got '$scene'; state=" + js(sc, "document.readyState + ' body=' + (document.body ? document.body.innerHTML.length : -1) + ' ua=' + navigator.userAgent"), scene in listOf("farm", "forest", "ocean", "garden", "safari"))
-            assertEquals("true", js(sc, "String(typeof window.AndroidKiosk === 'object')"))
-            assertEquals("false", js(sc, "String(window.AndroidKiosk.isDeviceOwner())"))
-            assertEquals("true", js(sc, "String(document.getElementById('lock') !== null && document.getElementById('start') !== null)"))
+        ctx.startActivity(Intent(ctx, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(MainActivity.EXTRA_SKIP_SETUP, true))
+        var scene = ""
+        for (i in 0 until 60) {
+            if (MainActivity.liveWebView != null) { scene = js("document.body.dataset.scene || ''"); if (scene.isNotEmpty() && scene != "null") break }
+            Thread.sleep(500)
         }
+        val info = if (MainActivity.liveWebView != null) js("document.readyState + ' body=' + (document.body ? document.body.innerHTML.length : -1) + ' ua=' + navigator.userAgent") else "no webview"
+        assertTrue("a scene is rendered, got '$scene'; state=$info", scene in listOf("farm", "forest", "ocean", "garden", "safari"))
+        assertEquals("true", js("String(typeof window.AndroidKiosk === 'object')"))
+        assertEquals("false", js("String(window.AndroidKiosk.isDeviceOwner())"))
+        assertEquals("true", js("String(document.getElementById('lock') !== null && document.getElementById('start') !== null)"))
     }
 }
