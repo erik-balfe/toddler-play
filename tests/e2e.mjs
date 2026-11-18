@@ -68,11 +68,16 @@ async function exitGesture(T, order = ['tr', 'br', 'bl'], holdMs = 2000, gap = 1
 // ---------------------------------------------------------------- 2. taps -> sound + animation
 {
   const { page, T, errs, ctx } = await open();
-  const actors = await page.evaluate(() => [...document.querySelectorAll('.scene .actor')].map((a) => { const r = a.getBoundingClientRect(); return { v: a.dataset.voice, x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width }; }));
+  const findPts = () => page.evaluate(() => [...document.querySelectorAll('.scene .actor')].map((a) => { const r = a.getBoundingClientRect(); let pt = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    // pick a point where this actor is really the top-most tap target (neighbours/drifters may overlap its centre)
+    outer: for (let dy = 0; dy < r.height / 2; dy += 8) for (const sy of [1, -1]) for (let dx = 0; dx < r.width / 2; dx += 8) for (const sx of [1, -1]) { const x = pt.x + sx * dx, y = pt.y + sy * dy; if (document.elementFromPoint(x, y)?.closest('.tap') === a) { pt = { x, y }; break outer; } }
+    return { v: a.dataset.voice, x: pt.x, y: pt.y, w: r.width }; }));
+  const actors = await findPts();
   ok(actors.length === 6, 'portrait shows 6 animals (got ' + actors.length + ')');
   ok(actors.every((a) => a.w >= 100), 'animal tap targets are large (>=100px): min ' + Math.min(...actors.map((a) => a.w)).toFixed(0));
   await sleep(700); // let the 0-debounce settle
-  for (const a of actors) {
+  for (const a0 of actors) {
+    const a = (await findPts()).find((p) => p.v === a0.v) || a0;
     const before = await page.evaluate(() => window.__tp.audio.stats.played);
     await T.tap(a.x, a.y); await sleep(20);
     const r = await page.evaluate((v) => { const el = [...document.querySelectorAll('.actor')].find((e) => e.dataset.voice === v); const s = window.__tp.audio.stats;
