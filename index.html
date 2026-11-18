@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Toddler Play</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';">
+<meta name="theme-color" content="#7fcfff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Play">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body data-locked="0">
+<div id="app">
+  <div id="stage"></div>
+  <div id="fx"></div>
+  <div id="next" role="presentation"><div class="ico"></div><i class="chev"></i></div>
+  <div id="hold-ring"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16"/></svg></div>
+  <div id="armed-dots"><i class="tr"></i><i class="br"></i><i class="bl"></i></div>
+  <div id="start" hidden>
+    <svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92" fill="#fff"/><circle cx="100" cy="100" r="80" fill="#ff7aa8"/><path d="M80 58 L148 100 L80 142Z" fill="#fff" stroke="#fff" stroke-width="12" stroke-linejoin="round"/></svg>
+  </div>
+  <div id="adult" class="allow-touch" hidden>
+    <div class="card">
+      <div class="pin-view">
+        <div class="msg"></div>
+        <div class="dots"><i></i><i></i><i></i><i></i></div>
+        <div class="pad"></div>
+      </div>
+      <div class="panel-view" hidden>
+        <h2>Parent settings</h2>
+        <button type="button" class="big" data-act="resume">Back to play</button>
+        <label class="row">Volume <input id="vol" type="range" min="0" max="100" step="1"></label>
+        <label class="row chk"><input id="mute" type="checkbox"> Mute</label>
+        <label class="row chk"><input id="auto" type="checkbox"> Change scenes automatically</label>
+        <button type="button" data-act="fs">Leave fullscreen</button>
+        <button type="button" data-act="pin">Change PIN</button>
+        <button type="button" class="danger" data-act="exit">Unlock &amp; exit</button>
+        <div class="toast"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<noscript>This toy needs JavaScript.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#cfe;display:grid;grid-template-columns:repeat(8,1fr);gap:4px;padding:4px}div{background:#fff8;aspect-ratio:1}svg{width:100%;height:100%}</style>
+<body><script type="module">
+import { ANIMALS, animalSVG } from '../js/art/animals.js';
+import { PROPS, propSVG } from '../js/art/props.js';
+for (const n of Object.keys(ANIMALS)) document.body.insertAdjacentHTML('beforeend', `<div title="${n}">${animalSVG(n)}</div>`);
+for (const n of Object.keys(PROPS)) if (PROPS[n][0]) document.body.insertAdjacentHTML('beforeend', `<div title="${n}">${propSVG(n)}</div>`);
+</script>

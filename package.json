@@ -1,0 +1,14 @@
+{
+  "name": "toddler-play",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tap-and-play animal world for toddlers. Vanilla JS PWA, no build step.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "serve": "node tests/serve.mjs",
+    "test": "node tests/e2e.mjs",
+    "icons": "node tests/make-icons.mjs"
+  },
+  "devDependencies": { "playwright": "^1.49.0" }
+}
