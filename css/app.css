@@ -1,9 +1,9 @@
 *,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
-html,body{margin:0;height:100%;overflow:hidden;background:#000;overscroll-behavior:none;touch-action:none;position:fixed;inset:0;width:100%;
+html,body{margin:0;height:100%;overflow:hidden;background:#000;overscroll-behavior:none;touch-action:none;position:fixed;top:0;left:0;right:0;bottom:0;width:100%;
   font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%;cursor:default}
-#app{position:fixed;inset:0;overflow:hidden;touch-action:none}
-#stage{position:absolute;inset:0;overflow:hidden}
-.scene{position:absolute;inset:0;overflow:hidden;will-change:transform}
+#app{position:fixed;top:0;left:0;right:0;bottom:0;overflow:hidden;touch-action:none}
+#stage{position:absolute;top:0;left:0;right:0;bottom:0;overflow:hidden}
+.scene{position:absolute;top:0;left:0;right:0;bottom:0;overflow:hidden;will-change:transform}
 .hill{position:absolute;left:0;width:100%;pointer-events:none;display:block}
 .floor{position:absolute;left:0;right:0;bottom:0;pointer-events:none}
 .prop,.actor,.drifter{position:absolute;touch-action:none}
@@ -19,7 +19,7 @@ svg{display:block;width:100%;height:100%;overflow:visible;pointer-events:none}
 .spin{animation:spin 40s linear infinite;transform-origin:100px 100px}
 @keyframes spin{to{transform:rotate(360deg)}}
 .drifter.flip .idle{transform:scaleX(-1)}
-#fx{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#fx{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;overflow:hidden}
 .fx{position:absolute;pointer-events:none;will-change:transform,opacity}
 
 /* next-scene button (bottom centre, big, pictorial) */
@@ -34,7 +34,7 @@ svg{display:block;width:100%;height:100%;overflow:visible;pointer-events:none}
 /* start overlay */
 #start[hidden]{display:none}
 #start:not(.show){pointer-events:none}
-#start{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(127,207,255,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;transition:opacity .3s;z-index:50}
+#start{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;background:rgba(127,207,255,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;transition:opacity .3s;z-index:50}
 #start.show{opacity:1}
 #start svg{width:38vmin;height:38vmin;animation:nudge 2.2s ease-in-out infinite;filter:drop-shadow(0 1vmin 0 rgba(0,0,0,.15))}
 
@@ -50,7 +50,7 @@ svg{display:block;width:100%;height:100%;overflow:visible;pointer-events:none}
 #lock.holding .ring{opacity:1;stroke-dashoffset:0;transition:stroke-dashoffset 3s linear}
 
 /* adult UI (plain, text allowed — it is for parents) */
-#adult{position:absolute;inset:0;background:rgba(20,20,40,.82);display:flex;align-items:center;justify-content:center;z-index:100;color:#fff;touch-action:manipulation}
+#adult{position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(20,20,40,.82);display:flex;align-items:center;justify-content:center;z-index:100;color:#fff;touch-action:manipulation}
 #adult[hidden]{display:none}
 #adult *{-webkit-user-select:none;user-select:none}
 .card{width:min(92vw,380px);max-height:96vh;overflow:auto;background:#2b2b44;border-radius:22px;padding:20px;box-shadow:0 10px 40px rgba(0,0,0,.4)}

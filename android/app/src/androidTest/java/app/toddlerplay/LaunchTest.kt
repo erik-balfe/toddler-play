@@ -25,7 +25,7 @@ class LaunchTest {
         ActivityScenario.launch<MainActivity>(intent).use { sc ->
             var scene = ""
             for (i in 0 until 40) { scene = js(sc, "document.body.dataset.scene || ''"); if (scene.isNotEmpty() && scene != "null") break; Thread.sleep(500) }
-            assertTrue("a scene is rendered, got '$scene'", scene in listOf("farm", "forest", "ocean", "garden", "safari"))
+            assertTrue("a scene is rendered, got '$scene'; state=" + js(sc, "document.readyState + ' body=' + (document.body ? document.body.innerHTML.length : -1) + ' ua=' + navigator.userAgent"), scene in listOf("farm", "forest", "ocean", "garden", "safari"))
             assertEquals("true", js(sc, "String(typeof window.AndroidKiosk === 'object')"))
             assertEquals("false", js(sc, "String(window.AndroidKiosk.isDeviceOwner())"))
             assertEquals("true", js(sc, "String(document.getElementById('lock') !== null && document.getElementById('start') !== null)"))

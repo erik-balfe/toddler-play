@@ -73,8 +73,8 @@ export const stage = {
     el.className = 'scene'; el.dataset.scene = def.id;
     el.style.background = `linear-gradient(${def.sky[0]}, ${def.sky[1]})`;
     el.insertAdjacentHTML('beforeend', def.hills.map((h) => `<svg class="hill" style="top:${h.y}%;height:${100 - h.y}%" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${h.d}" fill="${h.c}"/></svg>`).join(''));
-    const sky = def.hills.at(-1).c;
-    el.insertAdjacentHTML('beforeend', `<div class="floor" style="top:${def.hills.at(-1).y + 14}%;background:${sky}"></div>`);
+    const last = def.hills[def.hills.length - 1], sky = last.c;   // (no Array.at: keep old Android WebViews working)
+    el.insertAdjacentHTML('beforeend', `<div class="floor" style="top:${last.y + 14}%;background:${sky}"></div>`);
     for (const d of def.deco) el.append(this.prop(d));
     // actors
     const slots = this.slots();
@@ -170,7 +170,7 @@ export const stage = {
       idle.innerHTML = animalSVG(name);
       const i = this.cur._names.indexOf(t.dataset.voice); if (i >= 0) this.cur._names[i] = name;
       t.dataset.voice = name; t._taps = 0; t.dataset.taps = '0';
-      body.getAnimations().forEach((a) => a.cancel());
+      (body.getAnimations?.() || []).forEach((a) => a.cancel());
       body.animate([{ transform: 'scale(0) rotate(-20deg)' }, { transform: 'scale(1.2) rotate(6deg)', offset: 0.7 }, { transform: 'none' }], { duration: 420, easing: 'ease-out' });
     };
   },
@@ -254,9 +254,9 @@ export const stage = {
     audio.play('swoosh');
     const opt = { duration: 480, easing: 'cubic-bezier(.6,0,.3,1)', fill: 'forwards' };
     old.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-dir * 100}%)` }], opt);
-    try { await nu.animate([{ transform: `translateX(${dir * 100}%)` }, { transform: 'translateX(0)' }], opt).finished; } catch {}
+    await new Promise((res) => { const a = nu.animate([{ transform: `translateX(${dir * 100}%)` }, { transform: 'translateX(0)' }], opt); a.onfinish = res; a.oncancel = res; setTimeout(res, 700); });
     nu.style.transform = '';
-    nu.getAnimations().forEach((a) => a.cancel());
+    (nu.getAnimations?.() || []).forEach((a) => a.cancel());
     old.remove();
     this.cur = nu; this.busy = false;
     this.afterShow();
