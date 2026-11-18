@@ -34,9 +34,9 @@ showStart();
 // ---- taps & swipes (one delegated handler for everything on stage) ----
 let swipe = null;
 document.addEventListener('pointerdown', (e) => {
-  if (startEl.classList.contains('show') || document.body.dataset.adult === 'pin' || document.body.dataset.adult === 'panel') return;
+  if (startEl.classList.contains('show') || ['gate', 'panel'].includes(document.body.dataset.adult)) return;
   const t = e.target;
-  if (t.closest?.('#next')) return;
+  if (t.closest?.('#next, #lock')) return;
   if (e.isPrimary) swipe = { x: e.clientX, y: e.clientY, t: performance.now() };
   audio.unlock(); // re-assert audio on every tap (iOS can suspend it)
   stage.tap(t, e.clientX, e.clientY);
@@ -48,7 +48,7 @@ document.addEventListener('pointerup', (e) => {
 }, { passive: true });
 document.addEventListener('pointercancel', () => { swipe = null; });
 $('next').addEventListener('pointerdown', (e) => {
-  e.stopPropagation(); if (document.body.dataset.adult === 'pin' || document.body.dataset.adult === 'panel' || startEl.classList.contains('show')) return;
+  e.stopPropagation(); if (['gate', 'panel'].includes(document.body.dataset.adult) || startEl.classList.contains('show')) return;
   audio.unlock(); stage.go(1);
 });
 
@@ -58,6 +58,6 @@ document.addEventListener('visibilitychange', () => { document.visibilityState =
 window.ToddlerPlay = { version: '1.0.0', lock: () => start(), unlock: () => { lockdown.disable(); showStart(); }, isLocked: () => lockdown.active };
 if (new URLSearchParams(location.search).has('debug')) window.__tp = { audio, stage, lockdown };
 
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+if (!window.AndroidKiosk && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }

@@ -33,35 +33,41 @@ svg{display:block;width:100%;height:100%;overflow:visible;pointer-events:none}
 
 /* start overlay */
 #start[hidden]{display:none}
+#start:not(.show){pointer-events:none}
 #start{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(127,207,255,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;transition:opacity .3s;z-index:50}
 #start.show{opacity:1}
 #start svg{width:38vmin;height:38vmin;animation:nudge 2.2s ease-in-out infinite;filter:drop-shadow(0 1vmin 0 rgba(0,0,0,.15))}
 
-/* hidden adult gesture feedback (kept subtle) */
-#hold-ring{position:absolute;left:0;top:0;width:12vmin;height:12vmin;margin:1vmin;opacity:0;pointer-events:none;z-index:40;transition:opacity .2s}
-#hold-ring.on{opacity:.55}
-#hold-ring svg{transform:rotate(-90deg)}
-#hold-ring circle{fill:none;stroke:#fff;stroke-width:3;stroke-dasharray:100.5;stroke-dashoffset:100.5}
-#hold-ring.on circle{stroke-dashoffset:0;transition:stroke-dashoffset 1.4s linear}
-#armed-dots i{position:absolute;width:3.2vmin;height:3.2vmin;border-radius:50%;background:#fff;opacity:0;pointer-events:none;z-index:40;transition:opacity .2s}
-#armed-dots i.on{opacity:.35}#armed-dots i.on.done{opacity:.9;background:#9be564}
-#armed-dots .tr{right:2vmin;top:2vmin}#armed-dots .br{right:2vmin;bottom:2vmin}#armed-dots .bl{left:2vmin;bottom:2vmin}
+/* parental-gate lock icon: small, low contrast, static (no animation) */
+#lock{position:absolute;top:calc(env(safe-area-inset-top) + 1.2vmin);right:calc(env(safe-area-inset-right) + 1.2vmin);width:max(48px,11vmin);height:max(48px,11vmin);z-index:40;
+  display:flex;align-items:center;justify-content:center;touch-action:none;opacity:.5}
+#lock svg{width:max(30px,7vmin);height:max(30px,7vmin);overflow:visible}
+#lock .track{fill:rgba(0,0,0,.18);stroke:none}
+#lock .glyph{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round}
+#lock .glyph-fill{fill:#fff}
+#lock .ring{fill:none;stroke:#fff;stroke-width:3.4;stroke-linecap:round;stroke-dasharray:106.8;stroke-dashoffset:106.8;transform:rotate(-90deg);transform-origin:20px 20px;opacity:0}
+#lock.holding{opacity:.95}
+#lock.holding .ring{opacity:1;stroke-dashoffset:0;transition:stroke-dashoffset 3s linear}
 
 /* adult UI (plain, text allowed — it is for parents) */
 #adult{position:absolute;inset:0;background:rgba(20,20,40,.82);display:flex;align-items:center;justify-content:center;z-index:100;color:#fff;touch-action:manipulation}
 #adult[hidden]{display:none}
 #adult *{-webkit-user-select:none;user-select:none}
 .card{width:min(92vw,380px);max-height:96vh;overflow:auto;background:#2b2b44;border-radius:22px;padding:20px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
-.msg{text-align:center;min-height:1.4em;margin-bottom:10px;font-size:17px}.msg.bad{color:#ff8a8a}
-.dots{display:flex;gap:14px;justify-content:center;margin-bottom:16px}
-.dots i{width:16px;height:16px;border-radius:50%;border:2px solid #fff;display:block}.dots i.on{background:#fff}
+.card{position:relative}
+.gate-title{text-align:center;font-size:20px;font-weight:600;margin:0 28px 6px}
+.gate-q{text-align:center;font-size:19px;margin-bottom:10px}.gate-q b{font-size:26px;white-space:nowrap}
+.answer{text-align:center;font-size:34px;font-weight:600;letter-spacing:2px;min-height:48px;line-height:48px;background:#1f1f36;border-radius:12px;margin-bottom:8px}
+.msg{text-align:center;min-height:1.4em;margin-bottom:8px;font-size:16px}.msg.bad{color:#ff9a9a}
+.x{position:absolute;right:10px;top:10px;width:44px;height:44px;padding:0;border-radius:50%;font-size:20px;background:#38385a}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 button{font:inherit;color:#fff;background:#44446a;border:0;border-radius:14px;padding:14px;font-size:18px;touch-action:manipulation}
 button:active{background:#5a5a8c}
-.pad .k{height:min(15vh,64px);font-size:24px;padding:0}.pad .fn{background:#38385a}
+.pad .k{height:min(11vh,60px);font-size:24px;padding:0}.pad .fn{background:#38385a}.pad .fn[data-k=ok]{background:#2e9c5a}
+.gate-view[hidden]{display:none}
 .panel-view h2{margin:0 0 14px;font-size:20px;text-align:center}
 .panel-view{display:flex;flex-direction:column;gap:12px;position:relative}.panel-view[hidden]{display:none}.pin-view[hidden]{display:none}
-.panel-view .big{background:#2e9c5a}.danger{background:#b3402f}
+.panel-view .big{background:#2e9c5a}.danger{background:#b3402f}.warn{background:#7a5a1f}[hidden]{display:none!important}
 .row{display:flex;align-items:center;gap:12px;font-size:17px}.row input[type=range]{flex:1;height:36px}
 .chk input{width:26px;height:26px}
 .toast{pointer-events:none;position:absolute;left:0;right:0;bottom:-6px;text-align:center;opacity:0;transition:opacity .2s;background:#2e9c5a;border-radius:10px;padding:6px}.toast.on{opacity:1}

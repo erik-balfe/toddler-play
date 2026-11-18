@@ -21,27 +21,29 @@
   <div id="stage"></div>
   <div id="fx"></div>
   <div id="next" role="presentation"><div class="ico"></div><i class="chev"></i></div>
-  <div id="hold-ring"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16"/></svg></div>
-  <div id="armed-dots"><i class="tr"></i><i class="br"></i><i class="bl"></i></div>
+  <div id="lock" role="button"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="track" cx="20" cy="20" r="17"/><circle class="ring" cx="20" cy="20" r="17"/><path class="glyph" d="M13 19v-3.5a7 7 0 0 1 14 0V19"/><rect class="glyph-fill" x="11" y="19" width="18" height="12" rx="3"/></svg></div>
   <div id="start" hidden>
     <svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92" fill="#fff"/><circle cx="100" cy="100" r="80" fill="#ff7aa8"/><path d="M80 58 L148 100 L80 142Z" fill="#fff" stroke="#fff" stroke-width="12" stroke-linejoin="round"/></svg>
   </div>
   <div id="adult" class="allow-touch" hidden>
     <div class="card">
-      <div class="pin-view">
+      <div class="gate-view">
+        <button type="button" class="x" data-k="x" data-i18n-label="close">✕</button>
+        <div class="gate-title" data-i18n="gateTitle"></div>
+        <div class="gate-q"><span data-i18n="gateQ"></span> <b class="q"></b></div>
+        <div class="answer">&nbsp;</div>
         <div class="msg"></div>
-        <div class="dots"><i></i><i></i><i></i><i></i></div>
         <div class="pad"></div>
       </div>
       <div class="panel-view" hidden>
-        <h2>Parent settings</h2>
-        <button type="button" class="big" data-act="resume">Back to play</button>
-        <label class="row">Volume <input id="vol" type="range" min="0" max="100" step="1"></label>
-        <label class="row chk"><input id="mute" type="checkbox"> Mute</label>
-        <label class="row chk"><input id="auto" type="checkbox"> Change scenes automatically</label>
-        <button type="button" data-act="fs">Leave fullscreen</button>
-        <button type="button" data-act="pin">Change PIN</button>
-        <button type="button" class="danger" data-act="exit">Unlock &amp; exit</button>
+        <h2 data-i18n="panelTitle"></h2>
+        <button type="button" class="big" data-act="resume" data-i18n="back"></button>
+        <label class="row"><span data-i18n="volume"></span> <input id="vol" type="range" min="0" max="100" step="1"></label>
+        <label class="row chk"><input id="mute" type="checkbox"> <span data-i18n="mute"></span></label>
+        <label class="row chk"><input id="auto" type="checkbox"> <span data-i18n="auto"></span></label>
+        <button type="button" data-act="fs"></button>
+        <button type="button" class="danger" data-act="exit" data-i18n="exit"></button>
+        <button type="button" class="warn" data-act="owner" data-i18n="removeOwner" hidden></button>
         <div class="toast"></div>
       </div>
     </div>

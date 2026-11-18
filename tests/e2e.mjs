@@ -27,7 +27,7 @@ const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePat
 
 async function open(opts = {}, { start = true, query = '?debug=1', native = false } = {}) {
   const ctx = await browser.newContext({ ...PHONE, locale: 'en-US', ...opts });
-  if (native) await ctx.addInitScript(() => { window.__calls = []; window.AndroidKiosk = { exit() { window.__calls.push('exit'); }, onLock() { window.__calls.push('lock'); }, onUnlock() { window.__calls.push('unlock'); } }; });
+  if (native) await ctx.addInitScript(() => { window.__calls = []; window.AndroidKiosk = { exit() { window.__calls.push('exit'); }, onLock() { window.__calls.push('lock'); }, onUnlock() { window.__calls.push('unlock'); }, isDeviceOwner() { return true; }, clearDeviceOwner() { window.__calls.push('clearOwner'); } }; });
   const page = await ctx.newPage();
   const errs = []; page.on('pageerror', (e) => errs.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
@@ -43,12 +43,12 @@ async function open(opts = {}, { start = true, query = '?debug=1', native = fals
   return { ctx, page, T, errs, cdp };
 }
 const W = 393, H = 852;
-const CORNER = { tl: [20, 20], tr: [W - 20, 20], br: [W - 20, H - 20], bl: [20, H - 20] };
 const adult = (page) => page.evaluate(() => document.body.dataset.adult || '');
-async function exitGesture(T, order = ['tr', 'br', 'bl'], holdMs = 2000, gap = 120) {
-  const [x, y] = CORNER.tl; await T.down([{ x, y }]); await sleep(holdMs); await T.up(); await sleep(gap);
-  for (const c of order) { await T.tap(...CORNER[c], 60); await sleep(gap); }
-}
+const lockPos = (page) => page.evaluate(() => { const r = document.getElementById('lock').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height }; });
+async function holdLock(page, T, ms = 3300) { const p = await lockPos(page); await T.down([{ x: p.x, y: p.y }]); await sleep(ms); await T.up(); await sleep(150); }
+const question = (page) => page.evaluate(() => { const m = document.querySelector('#adult .q').textContent.match(/(\d+)\s*×\s*(\d+)/); return +m[1] * +m[2]; });
+async function typeNum(page, n) { for (const d of String(n)) { await page.locator(`#adult .pad [data-k="${d}"]`).tap(); await sleep(30); } }
+const submit = async (page) => { await page.locator('#adult .pad [data-k="ok"]').tap(); await sleep(150); };
 
 // ---------------------------------------------------------------- 1. boot + start
 {
@@ -168,92 +168,130 @@ async function exitGesture(T, order = ['tr', 'br', 'bl'], holdMs = 2000, gap = 1
   await ctx.close();
 }
 
-// ---------------------------------------------------------------- 5. adult exit + PIN
+// ---------------------------------------------------------------- 5. parental gate: adult flow
 {
   const { page, T, errs, ctx } = await open({}, { native: true });
-  await exitGesture(T);
-  ok(await adult(page) === 'pin', 'exact gesture (hold TL, tap TR,BR,BL) opens PIN pad');
-  const tapKey = async (k) => { const b = page.locator(`#adult .pad [data-k="${k}"]`); await b.tap(); await sleep(40); };
-  for (const d of '9999') await tapKey(d); await sleep(150);
-  ok(await page.evaluate(() => /Wrong/.test(document.querySelector('#adult .msg').textContent)) && await adult(page) === 'pin', 'wrong PIN rejected');
-  for (const d of '1234') await tapKey(d); await sleep(250);
-  ok(await adult(page) === 'panel', 'default PIN 1234 opens the parent panel');
-  ok(await page.evaluate(() => { const v = localStorage.getItem('tp.pin'); return v && v.startsWith('"s:') && !v.includes('1234'); }), 'PIN stored salted+hashed (not plain)');
-  // volume + mute
+  const lp = await lockPos(page);
+  ok(lp.w >= 44 && lp.h >= 44, `lock icon hit area >= 44px (${lp.w.toFixed(0)}px)`);
+  const vis = await page.evaluate(() => { const el = document.getElementById('lock'); const cs = getComputedStyle(el); const r = el.getBoundingClientRect();
+    return { op: +cs.opacity, anim: getComputedStyle(el.querySelector('svg')).animationName, right: innerWidth - r.right < 20, top: r.top < 20, label: el.getAttribute('aria-label') }; });
+  ok(vis.op > 0 && vis.op <= 0.6 && vis.anim === 'none', `lock icon is visible but low-contrast and static (opacity ${vis.op})`);
+  ok(vis.right && vis.top, 'lock icon sits in the top-right corner');
+  await holdLock(page, T, 3300);
+  ok(await adult(page) === 'gate', 'holding the lock 3 s opens the parental gate');
+  const txt = await page.evaluate(() => document.querySelector('#adult .gate-q').textContent);
+  ok(/To exit, solve:\s*\d × \d/.test(txt), 'gate shows an English question: "' + txt.trim() + '"');
+  // wrong answer -> new question, still gated
+  const q1 = await page.evaluate(() => document.querySelector('#adult .q').textContent);
+  let ans = await question(page); await typeNum(page, ans + 1); await submit(page);
+  ok(await adult(page) === 'gate' && await page.evaluate(() => /Not quite/.test(document.querySelector('#adult .msg').textContent)), 'wrong answer is rejected');
+  const q2 = await page.evaluate(() => document.querySelector('#adult .q').textContent);
+  ok(q1 !== q2, `a wrong answer gives a new question (${q1} -> ${q2})`);
+  ans = await question(page); await typeNum(page, ans); await submit(page);
+  ok(await adult(page) === 'panel', 'correct answer opens the parent panel');
+  ok(await page.evaluate(() => !localStorage.getItem('tp.pin')), 'no PIN is stored (gate replaces the PIN)');
   await page.evaluate(() => { const s = document.getElementById('vol'); s.value = 20; s.dispatchEvent(new Event('input', { bubbles: true })); });
   ok(await page.evaluate(() => Math.abs(window.__tp.audio.volume - 0.2) < 0.01 && window.__tp.audio.master.gain.value <= 0.85), 'volume slider works, master gain capped');
   await page.locator('#mute').check(); await sleep(100);
   ok(await page.evaluate(() => window.__tp.audio.muted === true), 'mute works');
   await page.locator('#mute').uncheck();
-  // change PIN
-  await page.locator('[data-act=pin]').tap(); await sleep(100);
-  for (const d of '4321') await tapKey(d); await sleep(100);
-  for (const d of '4321') await tapKey(d); await sleep(300);
-  ok(await adult(page) === 'panel', 'PIN changed (back at panel)');
+  ok(await page.evaluate(() => !document.querySelector('[data-act=owner]').hidden && document.querySelector('[data-act=fs]').hidden), 'native mode: device-owner button shown, web fullscreen toggle hidden');
+  await page.locator('[data-act=owner]').tap(); await sleep(100); await page.locator('[data-act=owner]').tap(); await sleep(200);
+  ok(await page.evaluate(() => window.__calls.includes('clearOwner')), 'removing device owner needs two taps and calls the bridge');
   await page.locator('[data-act=resume]').tap(); await sleep(200);
-  ok(await adult(page) === '', 'resume closes the panel');
-  await exitGesture(T);
-  for (const d of '1234') await tapKey(d); await sleep(250);
-  ok(await adult(page) === 'pin', 'old PIN no longer works');
-  for (const d of '4321') await tapKey(d); await sleep(250);
-  ok(await adult(page) === 'panel', 'new PIN works');
+  ok(await adult(page) === '', 'back to play closes the panel');
+  // three wrong answers -> back to play
+  await holdLock(page, T, 3300); ok(await adult(page) === 'gate', 'gate opens again');
+  for (let i = 0; i < 3; i++) { ans = await question(page); await typeNum(page, ans === 99 ? 98 : ans + 1); await submit(page); await sleep(i === 2 ? 900 : 100); }
+  ok(await adult(page) === '', '3 wrong answers return to play');
+  // unlock & exit
+  await holdLock(page, T, 3300); ans = await question(page); await typeNum(page, ans); await submit(page);
   const url0 = page.url();
   await page.locator('[data-act=exit]').tap(); await sleep(600);
   ok(await page.evaluate(() => document.body.dataset.locked === '0'), 'Unlock & exit releases the lock');
-  ok(await page.evaluate(() => window.__calls.includes('exit') && window.__calls.includes('unlock')), 'native bridge AndroidKiosk.exit() called');
+  ok(await page.evaluate(() => window.__calls.includes('exit') && window.__calls.includes('unlock')), 'native bridge AndroidKiosk.exit() / onUnlock() called');
   ok(await page.evaluate(() => !document.getElementById('start').hidden), 'play overlay shown again (tap to lock again)');
   ok(page.url() === url0, 'still on page after exit (history unwound)');
   ok(errs.length === 0, 'no errors ' + errs.join('|'));
   await ctx.close();
 }
 
-// ---------------------------------------------------------------- 6. gesture must not open accidentally
+// ---------------------------------------------------------------- 5b. Russian
 {
-  const { page, T, ctx } = await open();
-  const closed = async (m) => ok(await adult(page) !== 'pin' && await adult(page) !== 'panel', m);
-  await exitGesture(T, ['tr', 'bl', 'br']); await closed('wrong corner order does not open');
-  await sleep(300); await exitGesture(T, ['br', 'tr', 'bl']); await closed('another wrong order does not open');
-  await sleep(300); await exitGesture(T, ['tr', 'br'], 2000); await closed('only two corners does not open');
-  await sleep(300); await exitGesture(T, ['tr', 'br', 'bl'], 1200); await closed('hold too short (1.2s) does not open');
-  await sleep(300); // slow taps
-  { const [x, y] = CORNER.tl; await T.down([{ x, y }]); await sleep(2000); await T.up(); for (const c of ['tr', 'br', 'bl']) { await T.tap(...CORNER[c], 1000); } await closed('slow (1s) corner presses do not count'); }
-  await sleep(300); // tap elsewhere in the middle resets
-  { const [x, y] = CORNER.tl; await T.down([{ x, y }]); await sleep(2000); await T.up(); await T.tap(...CORNER.tr, 50); await T.tap(200, 400, 50); await T.tap(...CORNER.br, 50); await T.tap(...CORNER.bl, 50); await closed('tap in the middle resets the sequence'); }
-  await sleep(300); // two fingers
-  { const [x, y] = CORNER.tl; await T.down([{ x, y }, { x: 200, y: 400 }]); await sleep(2000); await T.up(); for (const c of ['tr', 'br', 'bl']) await T.tap(...CORNER[c], 50); await closed('multi-finger hold does not arm'); }
-  await sleep(300); // drift during hold
-  { const [x, y] = CORNER.tl; await T.down([{ x, y }]); await sleep(800); await T.move([{ x: 90, y: 90 }]); await sleep(1400); await T.up(); for (const c of ['tr', 'br', 'bl']) await T.tap(...CORNER[c], 50); await closed('finger drifting out of the corner cancels'); }
-  await sleep(300); // window timeout
-  { const [x, y] = CORNER.tl; await T.down([{ x, y }]); await sleep(2000); await T.up(); await sleep(8600); for (const c of ['tr', 'br', 'bl']) await T.tap(...CORNER[c], 50); await closed('sequence after 8s window expired does not open'); }
-  await sleep(300); // sanity: the right one still works
-  await exitGesture(T); ok(await adult(page) === 'pin', 'correct gesture still opens after all the failed attempts');
+  const { page, T, ctx } = await open({ locale: 'ru-RU' });
+  await holdLock(page, T, 3300);
+  const txt = await page.evaluate(() => document.querySelector('#adult .gate-q').textContent);
+  ok(/Чтобы выйти, решите:\s*\d × \d/.test(txt), 'Russian gate text: "' + txt.trim() + '"');
+  const ans = await question(page); await typeNum(page, ans); await submit(page);
+  ok(await page.evaluate(() => /Настройки для родителей/.test(document.querySelector('#adult h2').textContent)), 'Russian parent panel');
+  ok(await page.evaluate(() => document.documentElement.lang === 'ru'), 'html lang=ru');
   await ctx.close();
 }
 
-// ---------------------------------------------------------------- 7. tap storm
+// ---------------------------------------------------------------- 6. the gate must not open accidentally
+{
+  const { page, T, ctx } = await open();
+  const closed = async (m) => ok((await adult(page)) !== 'gate' && (await adult(page)) !== 'panel', m);
+  const p = await lockPos(page);
+  await T.tap(p.x, p.y, 60); await sleep(200); await closed('a plain tap on the lock does nothing');
+  ok(await page.evaluate(() => !document.getElementById('lock').classList.contains('holding')), 'tap leaves no ring behind');
+  await T.tap(p.x, p.y, 1500); await sleep(3500); await closed('1.5 s press (released early) does not open, even after waiting');
+  await T.down([{ x: p.x, y: p.y }]); await sleep(2700); await T.up(); await sleep(1200); await closed('release at 2.7 s cancels');
+  await T.down([{ x: p.x, y: p.y }, { x: 200, y: 500 }]); await sleep(3400); await T.up(); await closed('two fingers do not start it');
+  await T.down([{ x: p.x, y: p.y }]); await sleep(1000); await T.move([{ x: p.x - 90, y: p.y + 90 }]); await sleep(2500); await T.up(); await closed('drifting off the icon cancels');
+  await T.down([{ x: p.x, y: p.y }]); await sleep(1500); await T.down([{ x: p.x, y: p.y }, { x: 100, y: 500 }]); await sleep(2200); await T.up(); await closed('a second finger during the hold cancels');
+  await sleep(300);
+  // ring appears while holding
+  await T.down([{ x: p.x, y: p.y }]); await sleep(1000);
+  ok(await page.evaluate(() => document.getElementById('lock').classList.contains('holding') && document.body.dataset.adult === 'hold'), 'ring fills while holding');
+  await T.up(); await sleep(200);
+  ok(await page.evaluate(() => !document.getElementById('lock').classList.contains('holding')), 'early release removes the ring');
+  // the old corner gesture is gone
+  { await T.down([{ x: 20, y: H - 20 }]); await sleep(2200); await T.up(); for (const c of [[W - 20, 20], [W - 20, H - 20], [20, H - 20]]) await T.tap(...c, 60); await closed('old corner-sequence no longer does anything'); }
+  await holdLock(page, T, 3300); ok(await adult(page) === 'gate', 'the real hold still works after all those attempts');
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------- 7. tap storm (play mode + gate)
 {
   const { page, T, errs, ctx } = await open();
   let seed = 12345; const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  const lp = await lockPos(page);
   let opened = 0, maxActive = 0, maxFx = 0;
   for (let i = 0; i < 300; i++) {
     const r = rnd();
     let x, y;
-    if (r < 0.35) { const c = Object.values(CORNER)[Math.floor(rnd() * 4)]; x = Math.max(1, c[0] + (rnd() - 0.5) * 40); y = Math.max(1, c[1] + (rnd() - 0.5) * 40); }
+    if (r < 0.2) { x = lp.x + (rnd() - 0.5) * lp.w * 1.6; y = lp.y + (rnd() - 0.5) * lp.h * 1.6; }          // around the lock icon
+    else if (r < 0.4) { const c = [[20, 20], [W - 20, 20], [W - 20, H - 20], [20, H - 20]][Math.floor(rnd() * 4)]; x = Math.max(1, c[0] + (rnd() - 0.5) * 40); y = Math.max(1, c[1] + (rnd() - 0.5) * 40); }
     else { x = 1 + rnd() * (W - 2); y = 1 + rnd() * (H - 2); }
     const hold = rnd() < 0.1 ? 300 + rnd() * 1100 : rnd() * 120;       // toddlers rest their fingers: up to 1.4 s
     if (rnd() < 0.08) { await T.down([{ x, y }]); for (let k = 1; k <= 4; k++) { await T.move([{ x: x + (rnd() - 0.5) * 300, y: y + (rnd() - 0.5) * 300 }]); await sleep(10); } await T.up(); }
     else if (rnd() < 0.05) { await T.down([{ x, y }, { x: W - x, y: H - y }]); await sleep(hold); await T.up(); }
     else await T.tap(x, y, hold);
     await sleep(8);
-    if (i % 20 === 0) { const s = await page.evaluate(() => ({ a: window.__tp.audio.active, fx: document.querySelectorAll('.fx').length, ad: document.body.dataset.adult || '' })); maxActive = Math.max(maxActive, s.a); maxFx = Math.max(maxFx, s.fx); if (s.ad === 'pin' || s.ad === 'panel') opened++; }
+    if (i % 20 === 0) { const s = await page.evaluate(() => ({ a: window.__tp.audio.active, fx: document.querySelectorAll('.fx').length, ad: document.body.dataset.adult || '' })); maxActive = Math.max(maxActive, s.a); maxFx = Math.max(maxFx, s.fx); if (s.ad === 'gate' || s.ad === 'panel') opened++; }
   }
   const end = await page.evaluate(() => ({ ad: document.body.dataset.adult || '', locked: document.body.dataset.locked, nodes: document.querySelectorAll('*').length, played: window.__tp.audio.stats.played, a: window.__tp.audio.active }));
-  ok(opened === 0 && end.ad !== 'pin' && end.ad !== 'panel', '300-tap random storm never opened the adult panel');
+  ok(opened === 0 && end.ad !== 'gate' && end.ad !== 'panel', '300-tap random storm (incl. taps around the lock icon) never opened the gate');
   ok(end.locked === '1', 'still locked after the storm');
   ok(maxActive <= 8 && end.a <= 8, 'audio polyphony capped (max ' + Math.max(maxActive, end.a) + ')');
   ok(maxFx <= 90 && end.nodes < 1500, `DOM stays bounded (fx max ${maxFx}, nodes ${end.nodes})`);
   ok(end.played > 100, 'storm produced sounds: ' + end.played);
   ok(errs.length === 0, 'no errors in storm ' + errs.join('|'));
+  // gate open: random pad mashing never passes (a correct entry is skipped on purpose, see README: ~1% per attempt by luck)
+  let passed = 0, sessions = 0;
+  for (let s = 0; s < 4; s++) {
+    await holdLock(page, T, 3200); if (await adult(page) !== 'gate') continue; sessions++;
+    for (let k = 0; k < 40 && await adult(page) === 'gate'; k++) {
+      const key = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '<', 'ok', 'ok'][Math.floor(rnd() * 13)];
+      if (key === 'ok') { const same = await page.evaluate(() => { const m = document.querySelector('#adult .q').textContent.match(/(\d+)\s*×\s*(\d+)/); return document.querySelector('#adult .answer').textContent.trim() === String(+m[1] * +m[2]); }); if (same) continue; }
+      await page.evaluate((k) => document.querySelector(`#adult .pad [data-k="${k}"]`).click(), key); await sleep(15);
+    }
+    if (await adult(page) === 'panel') passed++;
+    await page.evaluate(() => document.querySelector('#adult [data-k=x]')?.click()); await sleep(100);
+    if (await adult(page) === 'panel') await page.locator('[data-act=resume]').tap();
+  }
+  ok(sessions >= 3 && passed === 0, `random pad mashing in ${sessions} gate sessions never passed the gate`);
   await ctx.close();
 }
 

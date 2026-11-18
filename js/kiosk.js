@@ -1,14 +1,17 @@
-// Bridge to an optional native wrapper (Android WebView kiosk). All calls are no-ops in a browser.
-// Contract (see docs/ANDROID.md): the wrapper exposes `window.AndroidKiosk` with
-//   exit()      – leave kiosk mode / finish the activity (called after the adult PIN succeeded)
-//   onLock()    – web layer entered locked play mode        (optional)
-//   onUnlock()  – web layer left locked play mode            (optional)
-// and may call `window.ToddlerPlay.lock()` / `.unlock()` / `.isLocked()` from native code.
+// Bridge to the native Android wrapper (see docs/ANDROID.md). Every call is a safe no-op in a plain browser.
+// The wrapper exposes `window.AndroidKiosk` (addJavascriptInterface) with:
+//   onLock()              play started  -> startLockTask()
+//   onUnlock()            play ended    -> stopLockTask()
+//   exit()                parent chose "Unlock & exit" (after the gate) -> stopLockTask(), finish()
+//   isDeviceOwner()       boolean: full kiosk mode available
+//   clearDeviceOwner()    parent chose "Remove kiosk" (after the gate)
 const bridge = () => (typeof window !== 'undefined' && window.AndroidKiosk) || null;
-const call = (m) => { try { bridge()?.[m]?.(); } catch { /* ignore native errors */ } };
+const call = (m, fallback) => { try { const f = bridge()?.[m]; return f ? f.call(bridge()) : fallback; } catch { return fallback; } };
 export const kiosk = {
   get native() { return !!bridge(); },
   exit() { call('exit'); window.dispatchEvent(new CustomEvent('kiosk:exit')); },
   onLock() { call('onLock'); },
   onUnlock() { call('onUnlock'); },
+  isDeviceOwner() { return call('isDeviceOwner', false) === true; },
+  clearDeviceOwner() { call('clearDeviceOwner'); },
 };

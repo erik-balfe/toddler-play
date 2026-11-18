@@ -20,12 +20,16 @@ Any static file server works. Service workers and Web Audio need `https://` or `
 
 On a phone: open the URL, then **Add to Home Screen** (iOS: Share → Add to Home Screen; Android Chrome: menu → Install app). The installed app runs fullscreen, which is the best web-only lock mode.
 
-Tests (Chromium with phone emulation, 90+ checks):
+Tests (Chromium with phone emulation, 100+ checks):
 
 ```sh
 CHROME=/usr/bin/google-chrome node tests/e2e.mjs                    # CHROME is optional if playwright's browser is installed
 SHOTS=./shots SAVE_SOUNDS=./sounds CHROME=... node tests/e2e.mjs   # also writes screenshots and WAVs
 ```
+
+## Android app
+
+There is a minimal native Android app in `android/` that wraps this exact web app and adds real lockdown (screen pinning, or full kiosk as device owner). See **`docs/ANDROID.md`** for step-by-step setup on a phone and the build and release process.
 
 ## Lockdown (web layer)
 
@@ -40,21 +44,26 @@ Play mode starts with the first tap on the big pink play button. That tap is nee
 | Keyboard | every key swallowed while locked (Esc is requested through the Keyboard Lock API where available) |
 | Browser chrome | Fullscreen API on the first tap, and re-requested after a tap if it was lost; screen Wake Lock so it does not sleep |
 
-### The hidden adult exit
+### The adult exit: a parental gate
 
-1. **Press and hold the top-left corner for 2 seconds** without moving. A thin ring fills after the first half-second.
-2. Within 8 seconds, **tap the other corners in this order: top-right, bottom-right, bottom-left**. Taps must be quick (under 0.7 s) and with one finger. Three small dots show progress.
-3. Anything else resets it: a wrong corner, a tap elsewhere, a slow tap, a second finger, drifting out of the corner, or waiting too long.
-4. A 4-digit **PIN pad** opens. The default PIN is **1234**. Change it in the parent panel first. 5 wrong tries lock the pad for 30 seconds. The PIN is stored salted and hashed (SHA-256) in `localStorage`.
-5. **Parent panel**: back to play, volume, mute, automatic scene change on/off, leave or enter fullscreen, change PIN, and **Unlock & exit** (unlocks, leaves fullscreen, and calls `AndroidKiosk.exit()` if a native wrapper is present).
+It is the standard pattern used by kids' apps and Apple's Kids category guidance: something obvious to an adult, hard for a toddler to even understand.
 
-The tests cover a 300-tap random storm (including corners, long presses, drags and two-finger touches) that never opens the panel, plus a list of near-miss gestures.
+1. A small, low-contrast **lock icon** sits in the top-right corner. It is static (no animation) and not attractive to a child. A plain tap on it does nothing.
+2. **Press and hold it for 3 seconds.** A ring fills around it. Releasing early, moving off the icon, or adding a second finger cancels it.
+3. A **gate** asks a randomised sum in the device language (Russian or English, from `navigator.language`), for example *"To exit, solve: 7 × 8"* or *«Чтобы выйти, решите: 7 × 8»*. Answer on the on-screen number pad and press ✓. A wrong answer gives a new sum; **3 wrong answers go back to play**. The ✕ button closes the gate.
+4. The **parent panel** opens: back to play, volume, mute, automatic scene change, fullscreen (browser only), **Unlock & exit**, and **Remove kiosk (device owner)** on Android when that mode is active.
+
+Only the adult panel has text. The child UI still has none.
+
+**Why no PIN?** A PIN is something a parent forgets (and then they are locked out, or must reset the app), and the arithmetic gate needs nothing to remember or recover. The 3-second hold plus the sum already beats a 2-year-old by a wide margin (a child cannot hold still for 3 s *and* solve a two-digit product). On Android the system's own "ask for PIN before unpinning" is the second layer. The PIN code was removed to keep one simple mechanism.
+
+The tests cover: tap and early release do nothing, drift or a second finger cancels, a 300-tap random storm (including taps all around the lock icon, corners, long presses and two-finger touches) never opens the gate, and random pad mashing never passes the gate. If a child did hold for 3 s and then mashed digits, the chance of a lucky correct answer is roughly 1% per attempt (3 attempts, then back to play).
 
 ### Known limits of a web-only lock
 
 - **iPhone Safari cannot hide its toolbar or use the Fullscreen API on iPhone.** Install it to the Home Screen (it then runs standalone), and for a real lock turn on iOS **Guided Access** (Settings → Accessibility → Guided Access). iPad does support element fullscreen.
 - The iOS edge-swipe back gesture and the home indicator cannot be blocked by a page. The history trap handles back, but only Guided Access or a native kiosk stops leaving the app.
-- Android Chrome: the first tap enters fullscreen. Users can still pull down the status bar or press Home. For a real lock use the WebView wrapper (`docs/ANDROID.md`) with `startLockTask()`, or Android screen pinning.
+- Android Chrome (browser): the first tap enters fullscreen. Users can still pull down the status bar or press Home. For a real lock use the **native Android app** in `android/` (see `docs/ANDROID.md`).
 - Desktop browsers: Esc can leave fullscreen. This is a phone and tablet toy.
 - Sounds on iPhone follow the ring/silent switch for Web Audio in Safari tabs. Turn silent mode off.
 - The wake lock needs a secure context and a supporting browser (iOS 16.4+, Chrome 84+).
@@ -71,9 +80,11 @@ js/art/           inline SVG art (animals.js, props.js)
 js/audio.js       Web Audio engine: render, normalise, limit, polyphony cap
 js/voices.js      synthesised animal and effect sounds
 js/lockdown.js    back-trap, fullscreen, wake lock, event guards
-js/adult.js       hidden gesture, PIN pad, parent panel
+js/adult.js       parental gate (hold the lock, solve a sum), parent panel
+js/i18n.js        ru/en strings for the adult UI
 js/kiosk.js       optional native bridge (window.AndroidKiosk)
-docs/ANDROID.md   WebView kiosk porting notes
+android/          native Android app (Kotlin, WebView, lock task mode); builds APKs
+docs/ANDROID.md   Android app: lockdown levels, setup, build, release
 tests/            playwright e2e, static server, icon generator, art gallery
 ```
 

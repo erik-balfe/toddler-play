@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Toddler Play</string>
+
+    <string name="setup_title">Set up the lock (parents only)</string>
+    <string name="setup_intro">Toddler Play can lock the phone so a child cannot leave the app, press Home or Recents, or pull down the system bars. Choose a lock level. You only need to do this once.</string>
+    <string name="status_title">Lock status</string>
+    <string name="status_pinning">Screen pinning: %1$s</string>
+    <string name="status_owner">Full kiosk (device owner): %1$s</string>
+    <string name="state_on">ON</string>
+    <string name="state_off">OFF</string>
+    <string name="state_owner_on">ACTIVE</string>
+    <string name="state_owner_off">not set up</string>
+    <string name="level1_title">Level 1 – Screen pinning (works on any phone, no computer)</string>
+    <string name="level1_steps">1. Open Settings and find \"Screen pinning\" (also called \"App pinning\" or \"Pin windows\"). Usually: Settings → Security (or Security &amp; privacy → More security settings). Samsung: Settings → Biometrics and security → Other security settings → Pin windows.\n2. Turn it ON.\n3. Also turn ON \"Ask for PIN before unpinning\" (Samsung: \"Ask for PIN before unpinning\" / \"Use screen lock type to unpin\"). Then a child cannot unpin, and you need your screen lock to leave.\n4. Come back here and tap \"Check again\".\n5. The first time you press play, Android shows \"Screen pinned\" – tap \"Got it\" / \"Start\".\n\nTo leave play mode as a parent: hold the lock icon in the top-right corner for 3 seconds and solve the sum, then tap \"Unlock &amp; exit\".</string>
+    <string name="level2_title">Level 2 – Full kiosk with device owner (optional, needs a computer)</string>
+    <string name="level2_steps">Best for a dedicated phone or tablet. There is no confirmation dialog, and Home, Recents and notifications are completely blocked.\n\n1. The device must have no accounts (remove Google accounts, or use a freshly reset device). Enable Developer options and USB debugging.\n2. Connect it to a computer and run:\n\nadb shell dpm set-device-owner app.toddlerplay/.AdminReceiver\n\n3. Restart this app. To remove full kiosk mode later: parent panel → \"Remove kiosk (device owner)\".</string>
+    <string name="btn_open_settings">Open security settings</string>
+    <string name="btn_check">Check again</string>
+    <string name="btn_start">Start playing</string>
+    <string name="btn_start_anyway">Play without a lock</string>
+    <string name="btn_dont_show">Don\'t show this again</string>
+</resources>
