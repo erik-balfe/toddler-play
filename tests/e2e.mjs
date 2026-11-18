@@ -95,8 +95,11 @@ const submit = async (page) => { await page.locator('#adult .pad [data-k="ok"]')
   ok(await page.evaluate((p) => window.__tp.audio.stats.played > p, played0), 'background tap counted');
   // morph after 5 taps on one animal
   const a0 = actors[0]; const v0 = a0.v;
-  for (let i = 0; i < 5; i++) { await T.tap(a0.x, a0.y); await sleep(170); }
-  await sleep(1300);
+  for (let i = 0; i < 5; i++) { const cur = (await findPts()).find((p) => p.v === v0) || a0; await T.tap(cur.x, cur.y); await sleep(220); }
+  for (let i = 0; i < 20; i++) { // poll: slow CI machines need longer than a fixed sleep
+    if (await page.evaluate((x) => [...document.querySelectorAll('.actor')].some((e) => e.dataset.taps === '0' && e.dataset.voice !== x), v0)) break;
+    await sleep(250);
+  }
   ok(await page.evaluate((x) => { const els = [...document.querySelectorAll('.actor')]; return els.some((e) => e.dataset.taps === '0' && e.dataset.voice !== x) && !els.some((e) => e.dataset.voice === x && +e.dataset.taps >= 5); }, v0), 'actor transforms into another animal after 5 taps');
   ok(errs.length === 0, 'no errors during taps ' + errs.join('|'));
   await ctx.close();
