@@ -40,7 +40,12 @@ class LaunchTest {
             Thread.sleep(500)
         }
         val info = if (MainActivity.liveWebView != null) js("document.readyState + ' body=' + (document.body ? document.body.innerHTML.length : -1) + ' ua=' + navigator.userAgent") else "no webview"
-        assertTrue("a scene is rendered, got '$scene'; state=$info", scene in listOf("farm", "forest", "ocean", "garden", "safari"))
+        assertTrue("a scene is rendered, got '$scene'; state=$info", scene in listOf("farm", "forest", "ocean", "garden", "safari", "jungle", "arctic", "pond", "sky", "night"))
+        // the bundled recordings must be served by the asset loader and decode in this WebView (no network, no INTERNET permission)
+        js("window.__mp3 = 'pending'; fetch(new URL('assets/sounds/cow.mp3', location.href)).then(r => r.arrayBuffer()).then(b => { window.__mp3 = 'bytes=' + b.byteLength; return new (window.AudioContext || window.webkitAudioContext)().decodeAudioData(b); }).then(a => { window.__mp3 += ' sec=' + a.duration.toFixed(1); }).catch(e => { window.__mp3 = 'error ' + e; }); 1")
+        var mp3 = ""
+        for (i in 0 until 30) { mp3 = js("window.__mp3"); if (mp3.contains("sec=") || mp3.startsWith("error")) break; Thread.sleep(500) }
+        assertTrue("cow.mp3 is bundled and decodes in the WebView, got '$mp3'", mp3.contains("sec="))
         assertEquals("true", js("String(typeof window.AndroidKiosk === 'object')"))
         assertEquals("false", js("String(window.AndroidKiosk.isDeviceOwner())"))
         assertEquals("true", js("String(document.getElementById('lock') !== null && document.getElementById('start') !== null)"))

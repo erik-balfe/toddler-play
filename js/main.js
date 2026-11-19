@@ -1,4 +1,5 @@
 import { stage } from './stage.js';
+import { SCENES } from './scenes.js';
 import { audio } from './audio.js';
 import { lockdown } from './lockdown.js';
 import { initAdult } from './adult.js';
@@ -31,22 +32,25 @@ startEl.addEventListener('click', () => start()); // iOS Safari treats click/tou
 for (const t of ['touchend', 'click']) document.addEventListener(t, () => { if (audio.ctx && audio.ctx.state !== 'running') audio.unlock(); }, { passive: true, capture: true });
 showStart();
 
-// ---- taps & swipes (one delegated handler for everything on stage) ----
+// ---- taps, drags & swipes (one delegated handler for everything on stage; the stage tells taps from drags) ----
 let swipe = null;
+const blocked = () => startEl.classList.contains('show') || ['gate', 'panel'].includes(document.body.dataset.adult);
 document.addEventListener('pointerdown', (e) => {
-  if (startEl.classList.contains('show') || ['gate', 'panel'].includes(document.body.dataset.adult)) return;
+  if (blocked()) return;
   const t = e.target;
   if (t.closest?.('#next, #lock')) return;
-  if (e.isPrimary) swipe = { x: e.clientX, y: e.clientY, t: performance.now() };
+  if (e.isPrimary && !t.closest?.('.actor')) swipe = { x: e.clientX, y: e.clientY, t: performance.now() };
   audio.unlock(); // re-assert audio on every tap (iOS can suspend it)
-  stage.tap(t, e.clientX, e.clientY);
+  stage.onDown(e);
 }, { passive: true });
+document.addEventListener('pointermove', (e) => { if (!blocked()) stage.onMove(e); }, { passive: true });
 document.addEventListener('pointerup', (e) => {
+  stage.onUp(e);
   if (!swipe || !e.isPrimary) return;
   const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y, dt = performance.now() - swipe.t; swipe = null;
   if (Math.abs(dx) > Math.max(90, innerWidth * 0.28) && Math.abs(dy) < Math.abs(dx) * 0.5 && dt < 700) stage.go(dx < 0 ? 1 : -1);
 }, { passive: true });
-document.addEventListener('pointercancel', () => { swipe = null; });
+document.addEventListener('pointercancel', (e) => { stage.onCancel(e); swipe = null; });
 $('next').addEventListener('pointerdown', (e) => {
   e.stopPropagation(); if (['gate', 'panel'].includes(document.body.dataset.adult) || startEl.classList.contains('show')) return;
   audio.unlock(); stage.go(1);
@@ -55,8 +59,8 @@ $('next').addEventListener('pointerdown', (e) => {
 document.addEventListener('visibilitychange', () => { document.visibilityState === 'hidden' ? audio.suspend() : audio.resume(); });
 
 // Public hook for native wrappers (see docs/ANDROID.md)
-window.ToddlerPlay = { version: '1.0.0', lock: () => start(), unlock: () => { lockdown.disable(); showStart(); }, isLocked: () => lockdown.active };
-if (new URLSearchParams(location.search).has('debug')) window.__tp = { audio, stage, lockdown };
+window.ToddlerPlay = { version: '0.3.0', lock: () => start(), unlock: () => { lockdown.disable(); showStart(); }, isLocked: () => lockdown.active };
+if (new URLSearchParams(location.search).has('debug')) window.__tp = { audio, stage, lockdown, scenes: SCENES };
 
 if (!window.AndroidKiosk && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});

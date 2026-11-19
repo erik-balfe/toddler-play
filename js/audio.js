@@ -1,6 +1,6 @@
 // Audio engine: renders each synthesised voice once into an AudioBuffer, loudness-normalises it,
 // and plays it through master gain -> limiter. Everything is capped for toddler safety.
-import { VOICES, SAMPLES, bell, PENTA } from './voices.js';
+import { VOICES, SAMPLES, SAMPLE_LEVEL, ALIASES, bell, PENTA } from './voices.js';
 import { store } from './storage.js';
 
 const RENDER_RATE = 24000;
@@ -9,8 +9,8 @@ const TARGET_RMS = 0.12;
 const MAX_VOICES = 8;   // polyphony cap so a tap storm can't pile up
 
 export const audio = {
-  ctx: null, master: null, buffers: new Map(), jobs: new Map(), active: 0, noteIdx: 5, lastPlay: new Map(),
-  stats: { played: 0, lastName: null }, // exposed for tests
+  ctx: null, master: null, buffers: new Map(), jobs: new Map(), rates: new Map(), active: 0, noteIdx: 5, lastPlay: new Map(),
+  stats: { played: 0, lastName: null, samples: [], synth: [] }, // exposed for tests
 
   get volume() { return store.get('volume', 0.6); },
   get muted() { return store.get('muted', false); },
@@ -42,25 +42,33 @@ export const audio = {
   suspend() { this.ctx?.suspend?.().catch(() => {}); },
   resume() { if (this.ctx && !this.muted) this.ctx.resume().catch(() => {}); },
 
-  /** Render (or load) one voice into a normalised AudioBuffer. */
+  /** Load one voice into a normalised AudioBuffer: the bundled recording if there is one, else the synth
+   *  (own voice or a pitched alias of another voice). Never rejects; resolves null for unknown names. */
   load(name) {
     if (this.buffers.has(name)) return Promise.resolve(this.buffers.get(name));
     if (this.jobs.has(name)) return this.jobs.get(name);
-    const v = VOICES[name];
-    if (!v) return Promise.resolve(null);
+    if (!SAMPLES[name] && !VOICES[name] && !ALIASES[name]) return Promise.resolve(null);
     const job = (async () => {
-      let data;
+      let data = null, rate = RENDER_RATE;
       if (SAMPLES[name]) {
-        const r = await fetch(SAMPLES[name]); const ab = await r.arrayBuffer();
-        const dec = await this.ctx.decodeAudioData(ab);
-        data = dec.getChannelData(0).slice(); var rate = dec.sampleRate;
-      } else {
+        try {
+          const r = await fetch(SAMPLES[name]); if (!r.ok) throw new Error('http ' + r.status);
+          const dec = await this.ctx.decodeAudioData(await r.arrayBuffer());
+          data = dec.getChannelData(0).slice(); rate = dec.sampleRate; this.stats.samples.push(name);
+        } catch { data = null; }
+      }
+      if (!data && VOICES[name]) {
+        const v = VOICES[name];
         const oc = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, Math.ceil(RENDER_RATE * (v.dur + 0.1)), RENDER_RATE);
         v.fn(oc, oc.destination, 0.01);
-        const rendered = await oc.startRendering();
-        data = rendered.getChannelData(0); rate = RENDER_RATE;
+        data = (await oc.startRendering()).getChannelData(0); rate = RENDER_RATE; this.stats.synth.push(name);
       }
-      normalise(data, rate, v.level ?? 1);
+      if (!data) { // no recording and no synth of its own: borrow an alias at another pitch
+        const al = ALIASES[name]; if (!al) return null;
+        const b = await this.load(al[0]); if (!b) return null;
+        this.rates.set(name, al[1]); this.buffers.set(name, b); return b;
+      }
+      normalise(data, rate, VOICES[name]?.level ?? SAMPLE_LEVEL[name] ?? 1);
       const buf = this.ctx.createBuffer(1, data.length, rate);
       buf.copyToChannel(data, 0);
       this.buffers.set(name, buf);
@@ -69,8 +77,9 @@ export const audio = {
     this.jobs.set(name, job);
     return job;
   },
+  warm(names) { if (this.ctx) for (const n of names) this.load(n); }, // start loading a scene's voices in parallel
   async prerender() { // one at a time, yielding between voices so animation stays smooth
-    for (const n of Object.keys(VOICES)) { await this.load(n); await new Promise((r) => setTimeout(r, 30)); }
+    for (const n of new Set([...Object.keys(SAMPLES), ...Object.keys(VOICES), ...Object.keys(ALIASES)])) { await this.load(n); await new Promise((r) => setTimeout(r, 30)); }
   },
 
   /** Play a voice. Returns true if started (or queued for the first render). */
@@ -81,14 +90,14 @@ export const audio = {
     if (now - (this.lastPlay.get(name) || 0) < 120) return false; // de-bounce identical voice
     this.lastPlay.set(name, now);
     const buf = this.buffers.get(name);
-    if (buf) return this._start(buf, rate, gain);
-    this.load(name).then((b) => b && performance.now() - now < 600 && this._start(b, rate, gain));
+    if (buf) return this._start(buf, rate, gain, name);
+    this.load(name).then((b) => b && performance.now() - now < 600 && this._start(b, rate, gain, name));
     return true;
   },
-  _start(buf, rate, gain) {
+  _start(buf, rate, gain, name) {
     if (this.active >= MAX_VOICES) return false;
     const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
-    s.buffer = buf; s.playbackRate.value = rate || 0.94 + Math.random() * 0.12;
+    s.buffer = buf; s.playbackRate.value = (rate || 0.94 + Math.random() * 0.12) * (this.rates.get(name) || 1);
     g.gain.value = gain;
     s.connect(g); g.connect(this.master);
     this.active++; s.onended = () => { this.active--; };

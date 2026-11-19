@@ -2,7 +2,17 @@
 // and returns nothing; `dur` is its length in seconds. Voices are rendered once into an
 // AudioBuffer (see audio.js) and then loudness-normalised, so absolute gains here don't matter.
 // To use a recorded sample instead of a synth (e.g. CC0 .mp3), add its URL to SAMPLES.
-export const SAMPLES = {}; // e.g. { cow: 'assets/sounds/cow.mp3' } — see ASSETS.md
+// Real recordings (CC0, see ASSETS.md): short mono mp3s bundled in assets/sounds. If one fails to load, the
+// synthesised voice of the same name (or its alias below) plays instead, so the app always makes a sound.
+export const SAMPLES = Object.fromEntries(["bee", "bird", "cat", "chick", "cow", "cricket", "crocodile", "crow", "deer", "dog", "donkey", "duck", "eagle", "elephant", "flamingo", "fox", "frog", "goat", "goose", "hippo", "horse", "lion", "monkey", "mouse", "owl", "parrot", "penguin", "pig", "rooster", "seal", "sheep", "swan", "tiger", "toucan", "whale", "wolf", "zebra"].map((n) => [n, `assets/sounds/${n}.mp3`]));
+export const SAMPLE_LEVEL = { lion: 0.75, tiger: 0.7, wolf: 0.85, elephant: 0.85, hippo: 0.85 }; // keep big cats/beasts gentle
+// Animals without their own synth voice borrow another voice at a different pitch (used as fallback / when no recording exists).
+export const ALIASES = {
+  goat: ['sheep', 1.2], chick: ['bird', 0.8], goose: ['duck', 0.8], donkey: ['horse', 0.75], penguin: ['duck', 1.3], polarbear: ['bear', 1.15],
+  seal: ['dog', 0.8], wolf: ['dog', 0.6], deer: ['rabbit', 0.8], zebra: ['horse', 1.1], hippo: ['cow', 0.7], crocodile: ['frog', 0.7],
+  panda: ['bear', 1.6], koala: ['bear', 2], swan: ['duck', 0.65], flamingo: ['duck', 1.5], eagle: ['bird', 0.55], mouse: ['rabbit', 1.5],
+  tiger: ['lion', 1.2], toucan: ['parrot', 0.8], crow: ['bird', 0.5], bat: ['mouse', 1.8], cricket: ['ladybug', 0.9],
+};
 
 const ramp = (p, t, pts) => {
   p.setValueAtTime(pts[0][1], t + pts[0][0]);
@@ -144,5 +154,21 @@ export const VOICES = {
   rainbow: { dur: 1.2, fn: (c, o, t) => seq(c, o, t, [N.C5, N.D5, N.E5, N.G5, N.A5, N.C6], 0.1, { dur: 0.6 }) },
   poof: { dur: 0.9, level: 0.7, fn: (c, o, t) => { tick(c, o, t, 1200, 0.25, 0.6); seq(c, o, t + 0.1, [N.G5, N.C6, N.E6], 0.08, { dur: 0.5, gain: 0.35 }); } },
   swoosh: { dur: 0.5, level: 0.5, fn: (c, o, t) => { tick(c, o, t, 1500, 0.35, 0.5); } },
+  sparkle: { dur: 1.0, level: 0.7, fn: (c, o, t) => seq(c, o, t, [N.G5, N.C6, N.E6, N.G6, N.C6 * 2], 0.07, { dur: 0.6, gain: 0.5 }) },
+  rain: { dur: 1.3, level: 0.5, fn: (c, o, t) => { for (let i = 0; i < 16; i++) tick(c, o, t + i * 0.07 + Math.random() * 0.04, 3200 + Math.random() * 2500, 0.025, 2.5); } },
+  zzz: { dur: 0.9, level: 0.45, fn: (c, o, t) => sine(c, o, t, [[0, 196], [0.4, 240], [0.8, 180]], 0.8, [[0, 0], [0.2, 1], [0.6, 0.6], [0.8, 0]]) },
+  plop: { dur: 0.3, level: 0.6, fn: (c, o, t) => { sine(c, o, t, [[0, 420], [0.1, 180]], 0.14, [[0, 0], [0.01, 1], [0.14, 0]]); tick(c, o, t, 700, 0.05, 1); } },
+  hello: { dur: 0.7, level: 0.6, fn: (c, o, t) => seq(c, o, t, [N.C5, N.G5, N.E5, N.C6], 0.1, { dur: 0.5 }) },
+  moon: { dur: 1.4, level: 0.7, fn: (c, o, t) => { bell(c, o, t, 392, { dur: 1.3 }); bell(c, o, t + 0.2, 294, { dur: 1.2, gain: 0.5 }); } },
+  snowflake: { dur: 0.8, level: 0.6, fn: (c, o, t) => seq(c, o, t, [N.E6, N.C6, N.G6], 0.08, { dur: 0.5, gain: 0.4 }) },
+  house: { dur: 0.8, level: 0.6, fn: (c, o, t) => { tick(c, o, t, 500, 0.08, 4); tick(c, o, t + 0.16, 560, 0.08, 4); bell(c, o, t + 0.3, N.E5, { dur: 0.5, gain: 0.4 }); } },
+  igloo: { dur: 0.8, level: 0.6, fn: (c, o, t) => { tick(c, o, t, 900, 0.1, 3); bell(c, o, t + 0.05, N.G5, { dur: 0.7, gain: 0.5 }); } },
+  snowman: { dur: 0.9, level: 0.6, fn: (c, o, t) => seq(c, o, t, [N.G5, N.E5, N.G5, N.C6], 0.11, { dur: 0.5 }) },
+  palm: { dur: 0.9, level: 0.6, fn: (c, o, t) => { tick(c, o, t, 2500, 0.3, 0.8); bell(c, o, t + 0.1, N.E5, { dur: 0.6, gain: 0.4 }); } },
+  leaf: { dur: 0.7, level: 0.6, fn: (c, o, t) => { tick(c, o, t, 2000, 0.25, 0.9); sine(c, o, t + 0.05, [[0, 500], [0.2, 700]], 0.3, [[0, 0], [0.03, 1], [0.3, 0]]); } },
+  lily: { dur: 0.7, level: 0.6, fn: (c, o, t) => { sine(c, o, t, [[0, 300], [0.12, 650]], 0.2, [[0, 0], [0.02, 1], [0.2, 0]]); bell(c, o, t + 0.1, N.G5, { dur: 0.5, gain: 0.4 }); } },
+  reed: { dur: 0.8, level: 0.6, fn: (c, o, t) => { tick(c, o, t, 1800, 0.35, 0.8); } },
+  mountain: { dur: 1.1, level: 0.6, fn: (c, o, t) => { bell(c, o, t, 196, { dur: 1.0 }); bell(c, o, t + 0.25, 294, { dur: 0.9, gain: 0.5 }); } },
+  hotair: { dur: 0.8, level: 0.5, fn: (c, o, t) => { tick(c, o, t, 400, 0.4, 0.7); sine(c, o, t, [[0, 220], [0.4, 330]], 0.5, [[0, 0], [0.1, 0.6], [0.5, 0]]); } },
   start: { dur: 1.2, fn: (c, o, t) => seq(c, o, t, [N.C5, N.E5, N.G5, N.C6], 0.12, { dur: 0.8 }) },
 };

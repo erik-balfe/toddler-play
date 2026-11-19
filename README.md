@@ -2,11 +2,12 @@
 
 A tap-and-play animal world for a toddler (about 2 years old). It is a vanilla JS/HTML/CSS PWA with no build step, no framework, no dependencies at runtime, no network access, no ads, no purchases, no links and no text in the child UI.
 
-- **5 scenes**: farm, forest, ocean, garden, safari. Each visit shows a different random subset of 32 animals, so it stays fresh.
-- **Tap anything**: every animal, the sun, clouds, flowers, trees, mushrooms and the tractor makes a sound and an animation. Tapping an empty spot makes a chime and a floating star or heart. Balloons and bubbles rise and pop. A butterfly, bird, bee or fish sometimes flies past.
-- **Surprise**: tap the same animal 5 times and it turns into another one.
-- **Switching scenes**: swipe the whole screen sideways, tap the big round picture button at the bottom, or wait. Scenes also change by themselves after about 80 s without a touch.
-- **Safe sound**: all sounds are synthesised and normalised to the same modest loudness, run through a limiter, and capped at 8 at once. Nothing flashes. Animations are slow and soft.
+- **10 scenes**: farm, forest, ocean, garden, safari, jungle, arctic, pond, sky (birds) and night. **55 animals**, a random subset in each scene, so it stays fresh.
+- **Tap**: every animal, the sun, clouds, flowers, trees, mushrooms, the tractor and so on makes a sound and an animation. Real animal recordings are used wherever a clean free one exists (see below).
+- **Drag**: animals can be picked up and moved around the screen, with several fingers at once. They squish when grabbed, lift with a shadow, and settle gently when let go. Land animals fall back to the ground, flyers and swimmers stay where they are put. Two animals dragged next to each other greet each other (hearts, a little dance, a rainbow).
+- **It reacts to how you play**: tapping the same animal again and again makes it jump, call a baby, dance, run laps (zoomies), spin and finally turn into another animal. Tapping the sky makes clouds, balloons, birds and sparkles; tapping the ground grows flowers, mushrooms, trees or a small animal. Lots of quick taps bring weather (rain with a rainbow, snow, bubbles). After a few dozen taps the day turns to sunset, then night with stars and a moon, and after about 100 taps the scene moves on by itself. When it is quiet, animals wander, stretch and fall asleep; a touch wakes them. Nothing can go wrong and nothing is scary.
+- **Switching scenes**: swipe the empty background sideways, tap the big round picture button at the bottom, or wait. Scenes also change by themselves after about 80 s without a touch.
+- **Safe sound**: sounds are normalised to the same modest loudness, run through a limiter, and capped at 8 at once. Animals without a clean free recording use synthesised voices, so there is always a sound, offline too. Nothing flashes. Animations are slow and soft, and `prefers-reduced-motion` calms them further.
 - **Works offline**, installs as a PWA (fullscreen), phone and tablet, portrait and landscape.
 
 ## Run it
@@ -76,9 +77,11 @@ css/app.css
 js/main.js        wiring, taps, swipes
 js/stage.js       scenes, animals, particles, drifters, animations
 js/scenes.js      scene data (sky, hills, scenery, animal pools)
-js/art/           inline SVG art (animals.js, props.js)
+js/art/           inline SVG art (animals*.js, props*.js, kit.js)
 js/audio.js       Web Audio engine: render, normalise, limit, polyphony cap
-js/voices.js      synthesised animal and effect sounds
+js/voices.js      sound table (which recording each animal plays) and synthesised fallback voices
+assets/sounds/    36 CC0 animal recordings (mp3) and SOURCES.json
+tools/            fetch-sounds.py: downloads CC0 recordings and writes SOURCES.json (maintainers only)
 js/lockdown.js    back-trap, fullscreen, wake lock, event guards
 js/adult.js       parental gate (hold the lock, solve a sum), parent panel
 js/i18n.js        ru/en strings for the adult UI
@@ -92,6 +95,6 @@ tests/            playwright e2e, static server, icon generator, art gallery
 
 - **Animal**: add a function entry in `js/art/animals.js` and a voice with the same name in `js/voices.js`, add the name to a scene `pool` in `js/scenes.js`, then add it to `sw.js` only if you add files.
 - **Scene**: add an object to `SCENES` (sky gradient, hills, scenery, drifters, pool) and an icon in `SCENE_ICONS` and `ICON_BG`.
-- **Real sound recordings**: see `ASSETS.md`.
+- **Real sound recordings**: only CC0; see `ASSETS.md` ("Adding or replacing a recording").
 
-License: MIT (see `LICENSE`). Third-party assets: none (see `ASSETS.md`).
+License: MIT (see `LICENSE`). Third-party assets: 36 CC0 animal recordings from Freesound, all listed with author and source in `ASSETS.md`.

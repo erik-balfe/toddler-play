@@ -1,4 +1,5 @@
 // Scenery and toys (original SVG artwork, CC0 — see ASSETS.md).
+import { MORE_PROPS, MORE_ICONS } from './props2.js';
 const INK = '#3b2a3f';
 const c = (x, y, r, f, x2 = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${x2}/>`;
 const e = (x, y, rx, ry, f, x2 = '') => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" ${x2}/>`;
@@ -28,6 +29,7 @@ export const PROPS = {
   coral: [ln('M100 200 V100 M100 150 q-40 -10 -44 -60 M100 130 q40 -10 44 -60 M56 90 q-10 -20 0 -40 M144 70 q10 -20 0 -40', '#ff6f91', 14) + c(56, 48, 10, '#ff9db1') + c(144, 28, 10, '#ff9db1') + c(100, 96, 11, '#ff9db1')],
   acacia: [p('M92 100 h16 v90 h-16Z', '#7a5230') + e(100, 70, 96, 30, '#5fae48') + e(60, 56, 44, 18, '#6fc055') + e(140, 56, 44, 18, '#6fc055')],
 };
+Object.assign(PROPS, MORE_PROPS);
 export const propSVG = (name, extraClass = '') => {
   const [body, vb] = PROPS[name];
   return `<svg class="${extraClass}" viewBox="${vb || '0 0 200 200'}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" draggable="false">${body}</svg>`;
@@ -41,3 +43,4 @@ export const SCENE_ICONS = {
   garden: `<circle cx="50" cy="42" r="16" fill="#ffd23f"/>${[0, 1, 2, 3, 4, 5].map((i) => { const a = (i / 6) * Math.PI * 2; return `<circle cx="${50 + Math.cos(a) * 20}" cy="${42 + Math.sin(a) * 20}" r="11" fill="#ff7aa8"/>`; }).join('')}<rect x="47" y="64" width="6" height="22" fill="#3fa34d"/>`,
   safari: `<circle cx="50" cy="40" r="26" fill="#ffd23f"/><path d="M0 74 q50 -30 100 0 v26 h-100Z" fill="#c9661a"/>`,
 };
+Object.assign(SCENE_ICONS, MORE_ICONS);

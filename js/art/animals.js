@@ -1,20 +1,7 @@
 // Hand-made flat-style SVG characters (original artwork, CC0 — see ASSETS.md).
 // Each entry: [svgInnerMarkup, viewBox]. Eyes carry class "eye" so CSS can blink them.
-const INK = '#3b2a3f', WHITE = '#fff', PINK = '#ff9db1';
-const eye = (x, y, r = 7) => `<g class="eye" style="transform-origin:${x}px ${y}px"><circle cx="${x}" cy="${y}" r="${r}" fill="${INK}"/><circle cx="${x - r * 0.3}" cy="${y - r * 0.35}" r="${r * 0.36}" fill="#fff"/></g>`;
-const eyes = (y, d = 22, r = 7, cx = 100) => eye(cx - d, y, r) + eye(cx + d, y, r);
-const cheeks = (y, d = 36, cx = 100) => `<ellipse cx="${cx - d}" cy="${y}" rx="9" ry="6" fill="${PINK}" opacity=".6"/><ellipse cx="${cx + d}" cy="${y}" rx="9" ry="6" fill="${PINK}" opacity=".6"/>`;
-const smile = (cx, y, w = 14, sw = 3) => `<path d="M${cx - w} ${y} Q${cx} ${y + w * 0.9} ${cx + w} ${y}" fill="none" stroke="${INK}" stroke-width="${sw}" stroke-linecap="round"/>`;
-const c = (x, y, r, f, x2 = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${x2}/>`;
-const e = (x, y, rx, ry, f, x2 = '') => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" ${x2}/>`;
-const p = (d, f, x2 = '') => `<path d="${d}" fill="${f}" ${x2}/>`;
-const ln = (d, s, w = 3) => `<path d="${d}" fill="none" stroke="${s}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-const whiskers = (y, cx = 100, d = 24) => ln(`M${cx - d} ${y} l-26 -6 M${cx - d} ${y + 5} l-26 4 M${cx + d} ${y} l26 -6 M${cx + d} ${y + 5} l26 4`, '#fff', 2.5);
-const spikes = (cx, cy, r, n, h, f, a0 = Math.PI, a1 = Math.PI * 2) => {
-  let d = ''; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * (i / n), b = a + (a1 - a0) / n / 2;
-    d += `${i ? 'L' : 'M'}${(cx + Math.cos(a) * r).toFixed(1)} ${(cy + Math.sin(a) * r).toFixed(1)} L${(cx + Math.cos(b) * (r + h)).toFixed(1)} ${(cy + Math.sin(b) * (r + h)).toFixed(1)}`; }
-  return p(d + 'Z', f);
-};
+import { INK, WHITE, PINK, eye, eyes, cheeks, smile, c, e, p, ln, whiskers, spikes } from './kit.js';
+import { MORE } from './animals2.js';
 
 export const ANIMALS = {
   cat: [
@@ -163,6 +150,8 @@ export const ANIMALS = {
     p('M70 70 q-6 -28 8 -40 q4 12 8 12 q4 -18 18 -18 q-2 14 4 20 q14 -6 20 4 q-10 12 -8 22Z', '#e63946') + c(100, 80, 38, '#e63946') + c(84, 80, 17, '#fff') + c(116, 80, 17, '#fff') + eye(86, 82, 8) + eye(114, 82, 8) +
     p('M82 96 q18 -12 36 0 q-4 28 -18 30 q-16 -4 -18 -30Z', '#ffb703') + ln('M90 100 q10 -4 20 0', '#e08a00', 3), ],
 };
+
+Object.assign(ANIMALS, MORE);
 
 export const ANIMAL_NAMES = Object.keys(ANIMALS);
 export const animalSVG = (name) => {

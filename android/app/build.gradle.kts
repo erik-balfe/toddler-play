@@ -6,7 +6,7 @@ plugins {
 // One source of truth: the web app in the repo root is copied into the APK's assets at build time.
 val copyWebAssets by tasks.registering(Copy::class) {
     from(rootProject.projectDir.parentFile) {
-        include("index.html", "manifest.webmanifest", "css/**", "js/**", "icons/**")
+        include("index.html", "manifest.webmanifest", "css/**", "js/**", "icons/**", "assets/**")
     }
     into(layout.buildDirectory.dir("generated/webassets"))
 }

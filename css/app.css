@@ -7,6 +7,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;overscroll-behavi
 .hill{position:absolute;left:0;width:100%;pointer-events:none;display:block}
 .floor{position:absolute;left:0;right:0;bottom:0;pointer-events:none}
 .prop,.actor,.drifter{position:absolute;touch-action:none}
+.actor{left:0;top:0;transform-origin:50% 88%;will-change:transform}
+.prop{transition:opacity 1.2s}
 .prop:not(.tap){pointer-events:none}
 .prop.tap,.actor,.drifter{pointer-events:auto}
 .body,.idle{width:100%;height:100%;transform-origin:50% 90%}
@@ -72,3 +74,33 @@ button:active{background:#5a5a8c}
 .chk input{width:26px;height:26px}
 .toast{pointer-events:none;position:absolute;left:0;right:0;bottom:-6px;text-align:center;opacity:0;transition:opacity .2s;background:#2e9c5a;border-radius:10px;padding:6px}.toast.on{opacity:1}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}#next,#start svg{animation:none}}
+
+/* ---- v0.3: lifting, sleeping, night, weather ---- */
+.actor.lift .body{filter:drop-shadow(0 1.6vmin 1.1vmin rgba(0,0,0,.3))}
+.actor.sleep .eye{animation:none;transform:scaleY(.12)}
+.actor.sleep .idle{animation-duration:6s}
+.stars{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;opacity:0;transition:opacity 1.4s}
+.stars i{position:absolute;display:block;background:#fff6c0;border-radius:50%;box-shadow:0 0 1.2vmin #fff6c0;animation:twinkle var(--tw,3s) ease-in-out var(--td,0s) infinite}
+@keyframes twinkle{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
+.scene[data-tod=night] .stars{opacity:1}
+.moon-n{opacity:0;pointer-events:none}
+.scene[data-tod=night] .moon-n{opacity:1;pointer-events:auto}
+.scene[data-tod=night] [data-prop=sun]{opacity:0;pointer-events:none}
+.scene[data-tod=sunset] [data-prop=sun]{opacity:.75}
+.tint{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;z-index:3000}
+.tint::before,.tint::after{content:"";position:absolute;top:0;left:0;right:0;bottom:0;opacity:0;transition:opacity 1.8s}
+.tint::before{background:linear-gradient(rgba(255,100,80,.34),rgba(255,190,110,.2))}
+.tint::after{background:rgba(16,26,84,.5)}
+.scene[data-tod=sunset] .tint::before{opacity:1}
+.scene[data-tod=night] .tint::after{opacity:1}
+.scene[data-scene=night] .tint::after{opacity:0}
+.wx{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;z-index:2500;overflow:hidden}
+.wx i{position:absolute;display:block;left:var(--x);top:-8vmin;animation:wxfall var(--t) linear var(--d) infinite;will-change:transform}
+@keyframes wxfall{to{transform:translateY(115vh)}}
+@keyframes wxrise{to{transform:translateY(-115vh)}}
+.wx-rain i{width:.7vmin;height:calc(3.6vmin*var(--s));background:#a9dcff;border-radius:1vmin;opacity:.85}
+.wx-snow i{width:calc(1.9vmin*var(--s));height:calc(1.9vmin*var(--s));background:#fff;border-radius:50%;opacity:.95}
+.wx-bubbles i{top:auto;bottom:-9vmin;width:calc(4.4vmin*var(--s));height:calc(4.4vmin*var(--s));border:.5vmin solid rgba(255,255,255,.85);border-radius:50%;background:rgba(255,255,255,.2);animation-name:wxrise}
+.wx-sparkle i{width:calc(5vmin*var(--s));height:calc(5vmin*var(--s))}
+#next.pulse{animation:nudge .36s ease-in-out 3}
+@media (prefers-reduced-motion:reduce){.stars i{animation:none}.actor.lift .body{filter:none}}

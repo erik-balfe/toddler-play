@@ -1,6 +1,6 @@
 # Toddler Play for Android (native, with real lockdown)
 
-`android/` is a tiny Kotlin app: one fullscreen activity that hosts the bundled web app in a `WebView`. There is **one source of truth**: Gradle copies `index.html`, `css/`, `js/` and `icons/` from the repo root into the APK's assets at build time.
+`android/` is a tiny Kotlin app: one fullscreen activity that hosts the bundled web app in a `WebView`. There is **one source of truth**: Gradle copies `index.html`, `css/`, `js/`, `icons/` and `assets/` (the bundled animal sounds) from the repo root into the APK's assets at build time.
 
 - No Google Play Services. Dependencies: `androidx.core`, `androidx.activity`, `androidx.webkit` (all Apache-2.0).
 - **No permissions at all** (not even INTERNET), so the app cannot reach the network. The WebView also refuses every request that is not our own bundled asset origin, and never navigates away.
@@ -21,7 +21,7 @@ The web layer's parental gate is the only way out in both levels: **hold the loc
 ### 1. Install the APK
 
 1. On the phone, open the APK link (the tailnet link needs Tailscale on; the GitHub Release link needs a GitHub login with access to the private repo).
-2. Download `toddler-play-0.2.0.apk` and open it. Android asks to allow installs from this source (Chrome, Brave, Files): allow it for this one install.
+2. Download `toddler-play-0.3.0.apk` and open it. Android asks to allow installs from this source (Chrome, Brave, Files): allow it for this one install.
 3. Tap Install, then Open. Later releases are signed with the same key, so they install over the old one and keep settings.
 
 ### 2. Turn on screen pinning (Level 1, once)
