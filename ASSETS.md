@@ -74,3 +74,8 @@ Note: the recordings are cut from the originals (loudest 0.3-3 s), re-encoded to
 ## Why not the synthesised voices everywhere
 
 Real recordings are what a two-year-old expects to hear, but they are noisy, uneven and sometimes loud, so they are cut, normalised and limited. The synthesised voices stay as the fallback and for the animals without a good CC0 recording.
+
+
+## v0.4 candidates (not in the shipped app)
+
+A separate design branch holds preview animal cutouts generated with **Grok Imagine** (subscription OAuth, attributed “Created with Grok”) and three TTS voice samples. See `assets/v0.4-candidates/LICENSES.md` and `docs/DESIGN-v0.4.md`. These files are not used by v0.3.0.
