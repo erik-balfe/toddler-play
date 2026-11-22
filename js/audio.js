@@ -1,5 +1,5 @@
 // Audio engine: renders each synthesised voice once into an AudioBuffer, loudness-normalises it,
-// and plays it through master gain -> limiter. Everything is capped for toddler safety.
+// and plays it through sfx/voice buses -> master gain -> limiter. Voice is never cut by SFX.
 import { VOICES, SAMPLES, SAMPLE_LEVEL, ALIASES, bell, PENTA } from './voices.js';
 import { store } from './storage.js';
 
@@ -7,6 +7,8 @@ const RENDER_RATE = 24000;
 const PEAK = 0.6;       // max sample peak after normalisation (before master gain)
 const TARGET_RMS = 0.12;
 const MAX_VOICES = 8;   // polyphony cap so a tap storm can't pile up
+const CORE_LINES = ['hi','lets_play','lets_task','watch','your_turn','more_q','yes','later','home','rest','ok_yes','ok_good','ok_gentle','no_this','no_try','hint_here','hint_watch'];
+
 
 export const audio = {
   ctx: null, master: null, buffers: new Map(), jobs: new Map(), rates: new Map(), active: 0, noteIdx: 5, lastPlay: new Map(),
@@ -29,11 +31,18 @@ export const audio = {
       if (!AC) return;
       this.ctx = new AC({ latencyHint: 'interactive' });
       this.master = this.ctx.createGain();
+      this.sfxBus = this.ctx.createGain();
+      this.voiceBus = this.ctx.createGain();
+      this.sfxBus.gain.value = 1;
+      this.voiceBus.gain.value = 1;
       const lim = this.ctx.createDynamicsCompressor(); // brick-wall-ish limiter
       lim.threshold.value = -14; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.2;
+      this.sfxBus.connect(this.master);
+      this.voiceBus.connect(this.master);
       this.master.connect(lim); lim.connect(this.ctx.destination);
       this.applyGain();
       this.prerender();
+      this.warmSpeech(CORE_LINES);
     }
     if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
     // iOS: a silent buffer started inside the gesture fully unlocks output
@@ -99,15 +108,22 @@ export const audio = {
     const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
     s.buffer = buf; s.playbackRate.value = (rate || 0.94 + Math.random() * 0.12) * (this.rates.get(name) || 1);
     g.gain.value = gain;
-    s.connect(g); g.connect(this.master);
+    s.connect(g); g.connect(this.sfxBus || this.master);
     this.active++; s.onended = () => { this.active--; };
     s.start();
     return true;
   },
-  // ----- pre-recorded voice lines (assets/voice/*.mp3), same limiter -----
-  speechBufs: new Map(), speechJobs: new Map(), speechSrc: null,
+  // ----- pre-recorded voice lines (assets/voice/*.mp3) -----
+  // Dedicated voice bus: SFX/animals duck under speech and never stop it.
+  // One current line + a queue. A later speak() only cuts the current line
+  // when the caller asks to interrupt (ear replay, leaving a scene).
+  // In-flight decode is tagged with a generation so a stale load cannot
+  // start (or re-stop) a line after a newer request has taken over.
+  speechBufs: new Map(), speechJobs: new Map(),
+  speechSrc: null, speechGen: 0, speaking: null, speechQueue: [],
+  speechLog: [], _idleWaiters: [], _speechTimer: 0,
   get voiceOff() { return store.get('voiceOff', false); },
-  setVoiceOff(v) { store.set('voiceOff', !!v); },
+  setVoiceOff(v) { store.set('voiceOff', !!v); if (v) this.stopSpeech({ clearQueue: true }); },
   loadSpeech(id) {
     if (this.speechBufs.has(id)) return Promise.resolve(this.speechBufs.get(id));
     if (this.speechJobs.has(id)) return this.speechJobs.get(id);
@@ -129,25 +145,141 @@ export const audio = {
     return job;
   },
   warmSpeech(ids) { if (this.ctx) for (const id of ids) this.loadSpeech(id); },
-  stopSpeech() {
-    try { this.speechSrc && this.speechSrc.stop(); } catch {}
-    this.speechSrc = null;
+  isSpeaking() { return !!(this.speaking && this.speaking.startedAt); },
+  currentSpeech() { return this.speaking ? this.speaking.id : null; },
+  clearSpeechLog() { this.speechLog = []; },
+  _logSpeech(event, id, extra) {
+    const rec = Object.assign({ t: performance.now(), event: event, id: id }, extra || {});
+    this.speechLog.push(rec);
+    if (this.speechLog.length > 200) this.speechLog.splice(0, this.speechLog.length - 200);
   },
-  speak(id) {
-    if (!id || this.voiceOff || this.muted || !this.ctx) return Promise.resolve(false);
-    this.stopSpeech();
-    const start = this.ctx.currentTime;
-    return this.loadSpeech(id).then((b) => {
-      if (!b || this.voiceOff || this.muted) return false;
-      this.stopSpeech();
+  _duckSfx(on) {
+    if (!this.sfxBus || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    try { this.sfxBus.gain.cancelScheduledValues(t); } catch {}
+    this.sfxBus.gain.setTargetAtTime(on ? 0.28 : 1, t, on ? 0.04 : 0.08);
+  },
+  _flushIdle() {
+    const w = this._idleWaiters; this._idleWaiters = [];
+    for (let i = 0; i < w.length; i++) w[i]();
+  },
+  whenIdle() {
+    if (!this.speaking && !this.speechQueue.length) return Promise.resolve();
+    return new Promise((resolve) => { this._idleWaiters.push(resolve); });
+  },
+  _flushQueue(reason) {
+    const q = this.speechQueue; this.speechQueue = [];
+    for (let i = 0; i < q.length; i++) {
+      const job = q[i];
+      this._logSpeech('cancel', job.id, { reason: reason || 'flushed', played: false, cancelled: true });
+      job.resolve({ id: job.id, played: false, cancelled: true, reason: reason || 'flushed' });
+    }
+  },
+  _cancelSpeaking(reason) {
+    if (this._speechTimer) { clearTimeout(this._speechTimer); this._speechTimer = 0; }
+    const cur = this.speaking;
+    this.speechGen += 1;
+    this.speaking = null;
+    this.speechSrc = null;
+    if (!cur) return;
+    try { cur.src && cur.src.stop(); } catch {}
+    const elapsed = cur.startedAt ? (performance.now() - cur.startedAt) / 1000 : 0;
+    this._logSpeech('cancel', cur.id, { expected: cur.expected, elapsed: elapsed, reason: reason || 'stop', played: !!cur.startedAt, cancelled: true });
+    if (cur.resolve) cur.resolve({ id: cur.id, played: !!cur.startedAt, cancelled: true, reason: reason || 'stop', dur: elapsed });
+  },
+  stopSpeech(opts) {
+    const clear = !opts || opts.clearQueue !== false;
+    if (clear) this._flushQueue('stop');
+    this._cancelSpeaking('stop');
+    this._duckSfx(false);
+    if (!this.speaking && !this.speechQueue.length) this._flushIdle();
+  },
+  _endSpeaking(gen, cancelled, reason) {
+    if (!this.speaking || this.speaking.gen !== gen) return;
+    if (this._speechTimer) { clearTimeout(this._speechTimer); this._speechTimer = 0; }
+    const cur = this.speaking;
+    this.speaking = null;
+    this.speechSrc = null;
+    const elapsed = cur.startedAt ? (performance.now() - cur.startedAt) / 1000 : 0;
+    if (cancelled) {
+      this._logSpeech('cancel', cur.id, { expected: cur.expected, elapsed: elapsed, reason: reason || 'stop', played: !!cur.startedAt, cancelled: true });
+      if (cur.resolve) cur.resolve({ id: cur.id, played: !!cur.startedAt, cancelled: true, reason: reason || 'stop', dur: elapsed });
+    } else {
+      this._logSpeech('end', cur.id, { expected: cur.expected, elapsed: elapsed, cancelled: false });
+      if (cur.resolve) cur.resolve({ id: cur.id, played: true, cancelled: false, dur: elapsed, expected: cur.expected });
+    }
+    this._duckSfx(false);
+    this._pumpQueue();
+  },
+  _pumpQueue() {
+    if (this.speaking) return;
+    if (!this.speechQueue.length) { this._flushIdle(); return; }
+    this._beginSpeech(this.speechQueue.shift());
+  },
+  _beginSpeech(job) {
+    const gen = ++this.speechGen;
+    this.speaking = { id: job.id, gen: gen, src: null, role: (job.opts && job.opts.role) || '', resolve: job.resolve, startedAt: 0, expected: 0 };
+    this.loadSpeech(job.id).then((b) => this._onSpeechLoaded(gen, job, b));
+  },
+  _onSpeechLoaded(gen, job, b) {
+      if (this.speechGen !== gen) {
+        // a newer request already cancelled us; resolve was handled there if we were current
+        return;
+      }
+      if (!b && job.opts && job.opts.fallback && job.opts.fallback !== job.id) {
+        job.id = job.opts.fallback;
+        if (this.speaking && this.speaking.gen === gen) this.speaking.id = job.id;
+        this.loadSpeech(job.id).then((b2) => this._onSpeechLoaded(gen, job, b2));
+        return;
+      }
+      if (!b || this.voiceOff || this.muted) {
+        this.speaking = null;
+        this._logSpeech('cancel', job.id, { reason: b ? 'muted' : 'missing', played: false, cancelled: true });
+        job.resolve({ id: job.id, played: false, cancelled: true, reason: b ? 'muted' : 'missing' });
+        this._duckSfx(false);
+        this._pumpQueue();
+        return;
+      }
       const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
       s.buffer = b; g.gain.value = 1;
-      s.connect(g); g.connect(this.master);
+      s.connect(g); g.connect(this.voiceBus || this.master);
+      this.speaking.src = s;
+      this.speaking.startedAt = performance.now();
+      this.speaking.expected = b.duration;
       this.speechSrc = s;
-      s.onended = () => { if (this.speechSrc === s) this.speechSrc = null; };
-      s.start();
-      this.stats.lastName = 'voice:' + id; this.stats.played++;
-      return true;
+      this._duckSfx(true);
+      this._logSpeech('start', job.id, { expected: b.duration, role: this.speaking.role });
+      this.stats.lastName = 'voice:' + job.id; this.stats.played++;
+      s.onended = () => { this._endSpeaking(gen, false); };
+      // Some WebViews miss onended; finish a beat after the decoded duration.
+      this._speechTimer = setTimeout(() => { this._endSpeaking(gen, false); }, Math.ceil(b.duration * 1000) + 120);
+      try { s.start(); } catch (e) {
+        this._endSpeaking(gen, true, 'start-failed');
+      }
+  },
+  /**
+   * Play a voice line. Returns a promise that resolves when that line ends
+   * or is cancelled. By default a new line waits until the current one
+   * finishes (SFX never enter this queue). Pass { interrupt: true } to
+   * replace the current line (ear button, leaving a scene).
+   */
+  speak(id, opts) {
+    opts = opts || {};
+    return new Promise((resolve) => {
+      if (!id || this.voiceOff || this.muted || !this.ctx) {
+        resolve({ id: id, played: false, cancelled: true, reason: 'skipped' });
+        return;
+      }
+      const job = { id: id, opts: opts, resolve: resolve };
+      const interrupt = !!opts.interrupt;
+      if (interrupt) {
+        if (opts.clearQueue !== false) this._flushQueue('interrupt');
+        this._cancelSpeaking('interrupt');
+        this._beginSpeech(job);
+        return;
+      }
+      if (this.speaking) { this.speechQueue.push(job); return; }
+      this._beginSpeech(job);
     });
   },
   nope() {
@@ -155,7 +287,7 @@ export const audio = {
     this.active++;
     const t = this.ctx.currentTime;
     const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
-    g.connect(this.master);
+    g.connect(this.sfxBus || this.master);
     const o = this.ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(280, t); o.frequency.exponentialRampToValueAtTime(180, t + 0.22);
     o.connect(g); o.start(t); o.stop(t + 0.3);
     setTimeout(() => { this.active--; try { g.disconnect(); } catch {} }, 360);
@@ -167,7 +299,7 @@ export const audio = {
     this.noteIdx = Math.min(PENTA.length - 1, Math.max(0, this.noteIdx + Math.floor(Math.random() * 5) - 2));
     this.stats.played++; this.stats.lastName = 'note';
     this.active++;
-    const g = this.ctx.createGain(); g.gain.value = 0.35; g.connect(this.master);
+    const g = this.ctx.createGain(); g.gain.value = 0.35; g.connect(this.sfxBus || this.master);
     bell(this.ctx, g, this.ctx.currentTime, PENTA[this.noteIdx], { dur: 0.9, gain: 0.6 });
     setTimeout(() => { this.active--; g.disconnect(); }, 1100);
   },

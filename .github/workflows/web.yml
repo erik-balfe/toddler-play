@@ -18,4 +18,4 @@ jobs:
         with: { node-version: '22' }
       - run: PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci
       - name: Playwright e2e (uses the Chrome preinstalled on the runner)
-        run: CHROME=/usr/bin/google-chrome node tests/e2e.mjs
+        run: CHROME=/usr/bin/google-chrome node tests/e2e.mjs && CHROME=/usr/bin/google-chrome node tests/voice.mjs

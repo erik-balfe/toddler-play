@@ -104,7 +104,7 @@ export function startTrial(stage, spec, opts) {
     if (finished || destroyed) return;
     finished = true; clearT(); hand.hide();
     cards.forEach((c) => { if (c._target) pop(c); else c.classList.add('dim'); });
-    audio.speak(voice || 'ok_good');
+    audio.speak(voice || 'ok_good', { role: 'feedback', fallback: 'ok_good' });
     audio.play('sparkle', { gain: 0.8 });
     onOk({ hinted });
   }
@@ -112,7 +112,7 @@ export function startTrial(stage, spec, opts) {
     if (finished || destroyed) return;
     hinted = true;
     if (el) shake(el);
-    audio.speak(voice || 'no_try');
+    audio.speak(voice || 'no_try', { role: 'feedback', fallback: 'no_try' });
     audio.nope();
     onFail({ named });
   }
@@ -347,7 +347,7 @@ export function startTrial(stage, spec, opts) {
       audio.play((el._a && el._a.voice) || 'sparkle', { gain: 0.7 });
       got++;
       if (got >= needed) finishOk(okVoice());
-      else audio.speak('ok_yes');
+      else audio.speak('ok_yes', { role: 'feedback' });
     } else {
       const a = el._a;
       const tg = targets[0] && targets[0]._a;
@@ -425,7 +425,7 @@ export function startTrial(stage, spec, opts) {
       audio.play((el._a && el._a.voice) || 'plop', { gain: 0.7 });
       got++;
       if (got >= needed) finishOk(okVoice());
-      else audio.speak('ok_yes');
+      else audio.speak('ok_yes', { role: 'feedback' });
       return true;
     }
     if (b && !okPlace(el, b)) {
@@ -476,10 +476,10 @@ export function startTrial(stage, spec, opts) {
     if (!t) return;
     if (hintStep === 1) {
       glow(t, true);
-      audio.speak('hint_here');
+      audio.speak('hint_here', { role: 'hint' });
     } else {
       glow(t, true);
-      audio.speak('hint_watch');
+      audio.speak('hint_watch', { role: 'hint' });
       if (mode === 'put') hand.drag(t, matchingBasket(t), 1700);
       else if (mode === 'pet') hand.stroke(t, 1800);
       else hand.point(t, 1500);
@@ -488,13 +488,16 @@ export function startTrial(stage, spec, opts) {
 
   function demo() {
     const t = firstTarget();
-    if (!t) return;
-    audio.speak('watch');
-    after(700, () => {
+    if (!t || finished || destroyed) return Promise.resolve();
+    return audio.speak('watch', { role: 'prompt' }).then(() => {
+      if (finished || destroyed) return;
       if (mode === 'put') hand.drag(t, matchingBasket(t), 1700);
       else if (mode === 'pet') hand.stroke(t, 1800);
       else hand.point(t, 1500);
-      after(1800, () => audio.speak('your_turn'));
+      return new Promise((resolve) => after(1800, resolve));
+    }).then(() => {
+      if (finished || destroyed) return;
+      return audio.speak('your_turn', { role: 'prompt' });
     });
   }
 
@@ -512,7 +515,7 @@ export function startTrial(stage, spec, opts) {
     replay() {
       if (finished || destroyed) return;
       hand.hide();
-      audio.speak(prompt);
+      audio.speak(prompt, { interrupt: true, clearQueue: true, role: 'prompt' });
     },
     hint: doHint,
     demo,

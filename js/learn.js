@@ -35,6 +35,7 @@ function save(s) { store.set('learn', s); }
 let root, hub, pathEl, track, taskEl, stage, hud, moreEl, restEl;
 let state = load();
 let trial = null;
+let introGen = 0;
 let playingIndex = 0;
 let sessionStart = 0;
 let sessionWins = 0;
@@ -89,7 +90,7 @@ function maybeRest() {
   const lim = sessionLimitMs();
   if (!lim || !sessionStart) return false;
   if (Date.now() - sessionStart < lim) return false;
-  audio.speak('rest');
+  audio.speak('rest', { interrupt: true, role: 'nav' });
   restEl.hidden = false;
   sessionStart = 0;
   return true;
@@ -117,11 +118,11 @@ function renderPath() {
   if (rec) rec.scrollIntoView({ block: 'center', inline: 'center', behavior: 'auto' });
 }
 
-function afterLayout(fn) { requestAnimationFrame(() => requestAnimationFrame(fn)); }
-
-function openLevel(i) {
+function openLevel(i, opts) {
+  opts = opts || {};
   if (maybeRest()) { setMode('path'); renderPath(); return; }
   if (trial) { trial.destroy(); trial = null; }
+  if (!opts.keepVoice) audio.stopSpeech({ clearQueue: true });
   playingIndex = i;
   const spec = levelSpec(i, state.fam, state.recent);
   setMode('task');
@@ -134,15 +135,19 @@ function openLevel(i) {
     onFail: () => bumpAdaptive(spec.fam, { ok: false }),
   });
   trial.relayout();
-  audio.warmSpeech(trial.promptIds.concat(['ok_good', 'ok_yes', 'no_try', 'hint_here', 'hint_watch', 'your_turn', 'watch']));
-  const startPrompt = () => {
-    if (!trial) return;
-    audio.speak(trial.prompt);
-    if (first || diff <= 1) afterLayout(() => setTimeout(() => { if (trial) trial.demo(); }, 400));
+  audio.warmSpeech(trial.promptIds.concat(['ok_good', 'ok_yes', 'ok_gentle', 'no_try', 'no_this', 'hint_here', 'hint_watch', 'your_turn', 'watch']));
+  const gen = ++introGen;
+  const startIntro = async () => {
+    if (gen !== introGen || !trial) return;
+    await audio.speak('lets_task', { role: 'nav' });
+    if (gen !== introGen || !trial || trial.isDone()) return;
+    await audio.speak(trial.prompt, { role: 'prompt' });
+    if (gen !== introGen || !trial || trial.isDone()) return;
+    if (first || diff <= 1) await trial.demo();
+    if (gen !== introGen || !trial || trial.isDone()) return;
     trial.armHints();
   };
-  audio.speak('lets_task');
-  setTimeout(startPrompt, 900);
+  startIntro();
 }
 
 function celebrate() {
@@ -171,22 +176,28 @@ function onTrialOk(spec, info) {
   save(state);
   sessionWins++;
   celebrate();
+  let advanced = false;
   const next = () => {
+    if (advanced) return;
+    advanced = true;
     if (maybeRest()) { setMode('path'); renderPath(); return; }
     if (sessionWins > 0 && sessionWins % 4 === 0) { askMore(); return; }
     openLevel(state.i);
   };
-  setTimeout(next, REDUCED ? 800 : 1700);
+  const pause = REDUCED ? 400 : 700;
+  audio.whenIdle().then(() => setTimeout(next, pause));
+  setTimeout(next, 4500);
 }
 
 function askMore() {
   moreEl.hidden = false;
-  audio.speak('more_q');
+  audio.speak('more_q', { role: 'nav' });
 }
 
 function hideDialogs() { moreEl.hidden = true; restEl.hidden = true; }
 
 function leaveTask() {
+  introGen += 1;
   if (!trial) return;
   if (!trial.isDone()) bumpAdaptive((levelSpec(playingIndex, state.fam, state.recent).fam), { aborted: true });
   trial.destroy(); trial = null;
@@ -195,19 +206,22 @@ function goHub() {
   hideDialogs();
   leaveTask();
   setMode('hub');
-  audio.speak('home');
+  audio.speak('home', { interrupt: true, role: 'nav' });
 }
-function goPath() {
+function goPath(opts) {
+  opts = opts || {};
   hideDialogs();
   leaveTask();
+  if (!opts.keepVoice) audio.stopSpeech({ clearQueue: true });
   setMode('path');
   renderPath();
 }
 function goPlay() {
   hideDialogs();
   if (trial) { trial.destroy(); trial = null; }
+  introGen += 1;
   setMode('play');
-  audio.speak('lets_play');
+  audio.speak('lets_play', { interrupt: true, role: 'nav' });
 }
 
 export const learn = {
@@ -224,8 +238,8 @@ export const learn = {
     moreEl.addEventListener('click', (e) => {
       const act = e.target.closest('[data-more]'); if (!act) return;
       hideDialogs(); audio.unlock();
-      if (act.dataset.more === 'yes') { audio.speak('yes'); openLevel(state.i); }
-      else { audio.speak('later'); goPath(); }
+      if (act.dataset.more === 'yes') { audio.speak('yes', { role: 'nav' }); openLevel(state.i, { keepVoice: true }); }
+      else { goPath({ keepVoice: true }); audio.speak('later', { interrupt: true, role: 'nav' }); }
     });
     restEl.addEventListener('click', (e) => {
       const act = e.target.closest('[data-rest]'); if (!act) return;

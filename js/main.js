@@ -22,7 +22,7 @@ function start() {
   lockdown.enable();
   startEl.classList.remove('show'); setTimeout(() => { startEl.hidden = true; }, 350);
   learn.showHub();
-  audio.speak('hi');
+  audio.speak('hi', { role: 'nav' });
   stage.touch();
 }
 function unlockAndExit() {
@@ -67,7 +67,7 @@ $('next').addEventListener('pointerdown', (e) => {
 document.addEventListener('visibilitychange', () => { document.visibilityState === 'hidden' ? audio.suspend() : audio.resume(); });
 
 // Public hook for native wrappers (see docs/ANDROID.md)
-window.ToddlerPlay = { version: '0.4.0', lock: () => start(), unlock: () => { lockdown.disable(); showStart(); }, isLocked: () => lockdown.active };
+window.ToddlerPlay = { version: '0.4.1', lock: () => start(), unlock: () => { lockdown.disable(); showStart(); }, isLocked: () => lockdown.active, audio };
 if (new URLSearchParams(location.search).has('debug')) window.__tp = { audio, stage, lockdown, scenes: SCENES, learn };
 
 if (!window.AndroidKiosk && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
