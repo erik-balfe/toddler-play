@@ -7,6 +7,7 @@ plugins {
 val copyWebAssets by tasks.registering(Copy::class) {
     from(rootProject.projectDir.parentFile) {
         include("index.html", "manifest.webmanifest", "css/**", "js/**", "icons/**", "assets/**")
+        exclude("assets/v0.4-candidates/**")
     }
     into(layout.buildDirectory.dir("generated/webassets"))
 }

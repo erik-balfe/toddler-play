@@ -4,6 +4,7 @@ import { audio } from './audio.js';
 import { lockdown } from './lockdown.js';
 import { initAdult } from './adult.js';
 import { kiosk } from './kiosk.js';
+import { learn } from './learn.js';
 
 const $ = (id) => document.getElementById(id);
 const startEl = $('start');
@@ -12,6 +13,7 @@ lockdown.installStatic();
 stage.fxLayer = $('fx');
 stage.init($('stage'));
 initAdult($('adult'), { onExit: unlockAndExit });
+learn.init({ root: $('app'), hub: $('hub'), path: $('path'), track: $('path-track'), task: $('task'), stage: $('task-stage'), hud: $('hud'), more: $('ask-more'), rest: $('ask-rest'), hand: $('hand') });
 
 function showStart() { startEl.hidden = false; requestAnimationFrame(() => startEl.classList.add('show')); }
 function start() {
@@ -19,12 +21,18 @@ function start() {
   audio.unlock(); audio.play('start');
   lockdown.enable();
   startEl.classList.remove('show'); setTimeout(() => { startEl.hidden = true; }, 350);
+  learn.showHub();
+  audio.speak('hi');
   stage.touch();
 }
 function unlockAndExit() {
   lockdown.disable();
   kiosk.exit();
   audio.suspend();
+  audio.stopSpeech();
+  document.body.dataset.mode = 'start';
+  $('hub').hidden = true; $('path').hidden = true; $('task').hidden = true; $('hud').hidden = true;
+  $('ask-more').hidden = true; $('ask-rest').hidden = true; $('celebrate').hidden = true;
   showStart();
 }
 startEl.addEventListener('pointerup', (e) => { e.preventDefault(); start(); });
@@ -34,7 +42,7 @@ showStart();
 
 // ---- taps, drags & swipes (one delegated handler for everything on stage; the stage tells taps from drags) ----
 let swipe = null;
-const blocked = () => startEl.classList.contains('show') || ['gate', 'panel'].includes(document.body.dataset.adult);
+const blocked = () => startEl.classList.contains('show') || ['gate', 'panel'].includes(document.body.dataset.adult) || ['hub', 'path', 'task'].includes(document.body.dataset.mode);
 document.addEventListener('pointerdown', (e) => {
   if (blocked()) return;
   const t = e.target;
@@ -59,8 +67,8 @@ $('next').addEventListener('pointerdown', (e) => {
 document.addEventListener('visibilitychange', () => { document.visibilityState === 'hidden' ? audio.suspend() : audio.resume(); });
 
 // Public hook for native wrappers (see docs/ANDROID.md)
-window.ToddlerPlay = { version: '0.3.0', lock: () => start(), unlock: () => { lockdown.disable(); showStart(); }, isLocked: () => lockdown.active };
-if (new URLSearchParams(location.search).has('debug')) window.__tp = { audio, stage, lockdown, scenes: SCENES };
+window.ToddlerPlay = { version: '0.4.0', lock: () => start(), unlock: () => { lockdown.disable(); showStart(); }, isLocked: () => lockdown.active };
+if (new URLSearchParams(location.search).has('debug')) window.__tp = { audio, stage, lockdown, scenes: SCENES, learn };
 
 if (!window.AndroidKiosk && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});

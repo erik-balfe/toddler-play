@@ -104,6 +104,63 @@ export const audio = {
     s.start();
     return true;
   },
+  // ----- pre-recorded voice lines (assets/voice/*.mp3), same limiter -----
+  speechBufs: new Map(), speechJobs: new Map(), speechSrc: null,
+  get voiceOff() { return store.get('voiceOff', false); },
+  setVoiceOff(v) { store.set('voiceOff', !!v); },
+  loadSpeech(id) {
+    if (this.speechBufs.has(id)) return Promise.resolve(this.speechBufs.get(id));
+    if (this.speechJobs.has(id)) return this.speechJobs.get(id);
+    if (!this.ctx) return Promise.resolve(null);
+    const job = (async () => {
+      try {
+        const r = await fetch('assets/voice/' + id + '.mp3');
+        if (!r.ok) return null;
+        const dec = await this.ctx.decodeAudioData(await r.arrayBuffer());
+        const data = dec.getChannelData(0).slice();
+        normalise(data, dec.sampleRate, 1);
+        const b = this.ctx.createBuffer(1, data.length, dec.sampleRate);
+        b.getChannelData(0).set(data);
+        this.speechBufs.set(id, b);
+        return b;
+      } catch { return null; }
+    })();
+    this.speechJobs.set(id, job);
+    return job;
+  },
+  warmSpeech(ids) { if (this.ctx) for (const id of ids) this.loadSpeech(id); },
+  stopSpeech() {
+    try { this.speechSrc && this.speechSrc.stop(); } catch {}
+    this.speechSrc = null;
+  },
+  speak(id) {
+    if (!id || this.voiceOff || this.muted || !this.ctx) return Promise.resolve(false);
+    this.stopSpeech();
+    const start = this.ctx.currentTime;
+    return this.loadSpeech(id).then((b) => {
+      if (!b || this.voiceOff || this.muted) return false;
+      this.stopSpeech();
+      const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
+      s.buffer = b; g.gain.value = 1;
+      s.connect(g); g.connect(this.master);
+      this.speechSrc = s;
+      s.onended = () => { if (this.speechSrc === s) this.speechSrc = null; };
+      s.start();
+      this.stats.lastName = 'voice:' + id; this.stats.played++;
+      return true;
+    });
+  },
+  nope() {
+    if (!this.ctx || this.muted || this.active >= MAX_VOICES) return;
+    this.active++;
+    const t = this.ctx.currentTime;
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+    g.connect(this.master);
+    const o = this.ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(280, t); o.frequency.exponentialRampToValueAtTime(180, t + 0.22);
+    o.connect(g); o.start(t); o.stop(t + 0.3);
+    setTimeout(() => { this.active--; try { g.disconnect(); } catch {} }, 360);
+  },
+
   /** Random-walk pentatonic bell for background / scenery taps. */
   note() {
     if (!this.ctx || this.muted || this.active >= MAX_VOICES) return;

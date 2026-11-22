@@ -6,6 +6,12 @@ const S = {
     fsOn: 'Enter fullscreen', fsOff: 'Leave fullscreen', exit: 'Unlock & exit', removeOwner: 'Remove kiosk (device owner)',
     removeOwnerAsk: 'Remove device-owner mode? Full kiosk lock will stop working until you set it up again.', ownerRemoved: 'Device owner removed',
     close: 'Close', del: 'Delete', ok: 'Check', lockHint: 'Parents: hold for 3 seconds',
+    hubPlay: 'Play', hubLearn: 'Tasks', hubHome: 'Home', hubBack: 'Back', hubReplay: 'Hear it again',
+    moreQ: 'Again?', moreYes: 'Yes', moreLater: 'Later',
+    restQ: 'Let’s take a little rest.', restHome: 'Home', restMore: 'One more',
+    voiceOff: 'Turn off the voice', labels: 'Show word labels', photos: 'Realistic pictures',
+    session: 'Rest reminder (minutes)', sessionOff: 'Off', resetLearn: 'Reset task progress',
+    progressReset: 'Task progress reset',
   },
   ru: {
     gateTitle: 'Только для взрослых', gateQ: 'Чтобы выйти, решите:', wrong: 'Неверно. Вот новый пример.', tooMany: 'Возвращаемся к игре',
@@ -13,6 +19,12 @@ const S = {
     fsOn: 'Полный экран', fsOff: 'Выйти из полного экрана', exit: 'Разблокировать и выйти', removeOwner: 'Снять режим киоска (владелец устройства)',
     removeOwnerAsk: 'Снять режим владельца устройства? Полная блокировка перестанет работать, пока вы не настроите её заново.', ownerRemoved: 'Владелец устройства снят',
     close: 'Закрыть', del: 'Удалить', ok: 'Проверить', lockHint: 'Для взрослых: удерживайте 3 секунды',
+    hubPlay: 'Играй', hubLearn: 'Задачки', hubHome: 'Домой', hubBack: 'Назад', hubReplay: 'Ещё раз',
+    moreQ: 'Ещё?', moreYes: 'Да', moreLater: 'Потом',
+    restQ: 'Давай немного отдохнём.', restHome: 'Домой', restMore: 'Ещё одну',
+    voiceOff: 'Выключить голос', labels: 'Подписи словами', photos: 'Реалистичные картинки',
+    session: 'Напомнить отдохнуть (минуты)', sessionOff: 'Выкл.', resetLearn: 'Сбросить прогресс задачек',
+    progressReset: 'Прогресс задачек сброшен',
   },
 };
 const q = new URLSearchParams(location.search).get('lang');

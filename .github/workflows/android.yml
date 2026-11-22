@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-    paths: ['android/**', 'js/**', 'css/**', 'icons/**', 'index.html', 'manifest.webmanifest', '.github/workflows/android.yml']
+    paths: ['android/**', 'js/**', 'css/**', 'icons/**', 'assets/**', 'sw.js', 'index.html', 'manifest.webmanifest', '.github/workflows/android.yml']
   workflow_dispatch:
 
 permissions:

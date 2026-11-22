@@ -25,6 +25,45 @@
   <div id="start" hidden>
     <svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92" fill="#fff"/><circle cx="100" cy="100" r="80" fill="#ff7aa8"/><path d="M80 58 L148 100 L80 142Z" fill="#fff" stroke="#fff" stroke-width="12" stroke-linejoin="round"/></svg>
   </div>
+  <div id="hub" hidden>
+    <button type="button" id="hub-play" class="hub-btn">
+      <span class="hub-pic play"><img class="cutout" alt="" src="assets/animals/cat_ginger.webp"><img class="cutout" alt="" src="assets/animals/dog_light.webp"></span>
+      <span class="hub-name" data-i18n="hubPlay"></span>
+    </button>
+    <button type="button" id="hub-learn" class="hub-btn">
+      <span class="hub-pic learn"><img class="cutout" alt="" src="assets/animals/parrot_red.webp"><img class="cutout" alt="" src="assets/animals/elephant.webp"></span>
+      <span class="hub-name" data-i18n="hubLearn"></span>
+    </button>
+  </div>
+  <div id="path" hidden>
+    <div class="path-scroll"><div id="path-track" class="path-track"></div></div>
+  </div>
+  <div id="task" hidden>
+    <div id="task-stage"></div>
+  </div>
+  <div id="hud" hidden>
+    <button type="button" id="hud-home" class="hud-btn" data-i18n-label="hubHome">⌂</button>
+    <button type="button" id="hud-back" class="hud-btn" data-i18n-label="hubBack">←</button>
+    <button type="button" id="hud-ear" class="hud-btn" data-i18n-label="hubReplay">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 16v8h6l8 7V9l-8 7H8z" fill="currentColor"/><path d="M27 14c2.2 2 3.2 5 3.2 6s-1 4-3.2 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M30.5 10c3.4 3 5 7 5 10s-1.6 7-5 10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <div id="hand" hidden></div>
+  <div id="celebrate" hidden></div>
+  <div id="ask-more" class="dialog allow-touch" hidden>
+    <div class="dlg">
+      <div class="dlg-q" data-i18n="moreQ"></div>
+      <button type="button" data-more="yes" data-i18n="moreYes"></button>
+      <button type="button" data-more="later" data-i18n="moreLater"></button>
+    </div>
+  </div>
+  <div id="ask-rest" class="dialog allow-touch" hidden>
+    <div class="dlg">
+      <div class="dlg-q" data-i18n="restQ"></div>
+      <button type="button" data-rest="home" data-i18n="restHome"></button>
+      <button type="button" data-rest="more" data-i18n="restMore"></button>
+    </div>
+  </div>
   <div id="adult" class="allow-touch" hidden>
     <div class="card">
       <div class="gate-view">
@@ -41,6 +80,18 @@
         <label class="row"><span data-i18n="volume"></span> <input id="vol" type="range" min="0" max="100" step="1"></label>
         <label class="row chk"><input id="mute" type="checkbox"> <span data-i18n="mute"></span></label>
         <label class="row chk"><input id="auto" type="checkbox"> <span data-i18n="auto"></span></label>
+        <label class="row chk"><input id="voiceOff" type="checkbox"> <span data-i18n="voiceOff"></span></label>
+        <label class="row chk"><input id="labels" type="checkbox"> <span data-i18n="labels"></span></label>
+        <label class="row chk"><input id="photos" type="checkbox"> <span data-i18n="photos"></span></label>
+        <label class="row"><span data-i18n="session"></span>
+          <select id="sessionMin">
+            <option value="0" data-i18n="sessionOff"></option>
+            <option value="5">5</option>
+            <option value="8">8</option>
+            <option value="12">12</option>
+          </select>
+        </label>
+        <button type="button" data-act="resetLearn" data-i18n="resetLearn"></button>
         <button type="button" data-act="fs"></button>
         <button type="button" class="danger" data-act="exit" data-i18n="exit"></button>
         <button type="button" class="warn" data-act="owner" data-i18n="removeOwner" hidden></button>

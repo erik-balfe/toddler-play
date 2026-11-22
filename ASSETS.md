@@ -74,3 +74,8 @@ Note: the recordings are cut from the originals (loudest 0.3-3 s), re-encoded to
 ## Why not the synthesised voices everywhere
 
 Real recordings are what a two-year-old expects to hear, but they are noisy, uneven and sometimes loud, so they are cut, normalised and limited. The synthesised voices stay as the fallback and for the animals without a good CC0 recording.
+
+
+## v0.4 candidates (not in the shipped app)
+
+v0.4 ships **52 realistic animal cutouts** (`assets/animals/*.webp`, ~1.8 MB) generated with **Grok Imagine** (subscription OAuth, attributed “Created with Grok”) and **238 Russian voice lines** (`assets/voice/*.mp3`, voice **ara**, ~3.0 MB) pre-generated with xAI TTS via the same Grok subscription OAuth (never an API key). Raw generation files live in `assets/v0.4-candidates/` (not packed into the APK). See `assets/v0.4-candidates/LICENSES.md`, `tools/voice-lines.json` and `docs/DESIGN-v0.4.md`.

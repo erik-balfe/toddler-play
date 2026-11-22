@@ -10,6 +10,7 @@ import { lockdown } from './lockdown.js';
 import { kiosk } from './kiosk.js';
 import { stage } from './stage.js';
 import { t, applyI18n } from './i18n.js';
+import { learn } from './learn.js';
 
 export const HOLD_MS = 3000, MAX_DRIFT = 24, MAX_WRONG = 3;
 
@@ -69,6 +70,10 @@ function shake() { $('.answer').animate([{ transform: 'translateX(0)' }, { trans
 function toast(text) { const el = $('.toast'); el.textContent = text; el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 2000); }
 function syncPanel() {
   $('#vol').value = Math.round(audio.volume * 100); $('#mute').checked = audio.muted; $('#auto').checked = store.get('auto', true);
+  const vo = $('#voiceOff'); if (vo) vo.checked = audio.voiceOff;
+  const lb = $('#labels'); if (lb) lb.checked = !!store.get('labels', false);
+  const ph = $('#photos'); if (ph) ph.checked = store.get('photos', true);
+  const sm = $('#sessionMin'); if (sm) sm.value = String(store.get('sessionMin', 8));
   const fs = $('[data-act=fs]'); fs.hidden = !lockdown.fsSupported || kiosk.native; fs.textContent = lockdown.isFullscreen ? t('fsOff') : t('fsOn');
   $('[data-act=owner]').hidden = !kiosk.isDeviceOwner();
 }
@@ -91,12 +96,17 @@ export function initAdult(root, { onExit }) {
     else if (btn.dataset.act === 'owner') { // two taps within 5 s (WebView has no confirm() dialog)
       if (btn.dataset.armed) { delete btn.dataset.armed; kiosk.clearDeviceOwner(); toast(t('ownerRemoved')); setTimeout(syncPanel, 400); }
       else { btn.dataset.armed = '1'; toast(t('removeOwnerAsk')); setTimeout(() => delete btn.dataset.armed, 5000); } }
+    else if (btn.dataset.act === 'resetLearn') { learn.resetProgress(); toast(t('progressReset')); }
     else if (btn.dataset.act === 'exit') { closeUi(); onExit(); }
   });
   $('#vol').addEventListener('input', (e) => { audio.setVolume(e.target.value / 100); });
   $('#vol').addEventListener('change', () => audio.play('start'));
   $('#mute').addEventListener('change', (e) => audio.setMuted(e.target.checked));
   $('#auto').addEventListener('change', (e) => store.set('auto', e.target.checked));
+  const vo = $('#voiceOff'); if (vo) vo.addEventListener('change', (e) => audio.setVoiceOff(e.target.checked));
+  const lb = $('#labels'); if (lb) lb.addEventListener('change', (e) => store.set('labels', e.target.checked));
+  const ph = $('#photos'); if (ph) ph.addEventListener('change', (e) => store.set('photos', e.target.checked));
+  const sm = $('#sessionMin'); if (sm) sm.addEventListener('change', (e) => store.set('sessionMin', parseInt(e.target.value, 10) || 0));
   // desktop convenience while the gate is open
   document.addEventListener('keydown', (e) => {
     if (body().dataset.adult !== 'gate') return;
