@@ -62,3 +62,31 @@
 | voice-iris.mp3 | iris | ≈ 5.4 с |
 
 Массовый пакет фраз не генерировали: ждём выбора голоса.
+
+## Дополнительно (после выбора Эрика, 2026-11-22)
+
+Голос **ara** утверждён. Добавлены ещё 18 вырезок в том же стиле Imagine (без водяных знаков, фон снят rembg):
+
+| id | имя | вырезка | исходник |
+|---|---|---|---|
+| cat_calico | котик (трёхцветный) | cutouts/cat_calico.png | raw/cat_calico.jpg |
+| cat_siamese | котик (сиамский) | cutouts/cat_siamese.png | raw/cat_siamese.jpg |
+| cat_tuxedo | котик (смокинг) | cutouts/cat_tuxedo.png | raw/cat_tuxedo.jpg |
+| dog_black | собака (чёрная) | cutouts/dog_black.png | raw/dog_black.jpg |
+| dog_spotted | собака (пятнистая) | cutouts/dog_spotted.png | raw/dog_spotted.jpg |
+| dog_red | собака (рыжая) | cutouts/dog_red.png | raw/dog_red.jpg |
+| parrot_red | попугай (красный) | cutouts/parrot_red.png | raw/parrot_red.jpg |
+| parrot_blue | попугай (синий) | cutouts/parrot_blue.png | raw/parrot_blue.jpg |
+| parrot_green | попугай (зелёный) | cutouts/parrot_green.png | raw/parrot_green.jpg |
+| fish_blue | рыбка (синяя) | cutouts/fish_blue.png | raw/fish_blue.jpg |
+| fish_yellow | рыбка (жёлтая) | cutouts/fish_yellow.png | raw/fish_yellow.jpg |
+| ladybug | божья коровка | cutouts/ladybug.png | raw/ladybug.jpg |
+| rabbit | зайчик | cutouts/rabbit.png | raw/rabbit.jpg |
+| dolphin | дельфин | cutouts/dolphin.png | raw/dolphin.jpg |
+| owl | сова | cutouts/owl.png | raw/owl.jpg |
+| penguin | пингвин | cutouts/penguin.png | raw/penguin.jpg |
+| tiger | тигр | cutouts/tiger.png | raw/tiger.jpg |
+| goat | коза | cutouts/goat.png | raw/goat.jpg |
+
+В приложение входят сжатые WebP (`assets/animals/*.webp`, 52 файла) и полный пакет русских реплик голосом ara (`assets/voice/*.mp3`, 238 файлов, список в `tools/voice-lines.json`).
+

@@ -78,4 +78,4 @@ Real recordings are what a two-year-old expects to hear, but they are noisy, une
 
 ## v0.4 candidates (not in the shipped app)
 
-A separate design branch holds preview animal cutouts generated with **Grok Imagine** (subscription OAuth, attributed “Created with Grok”) and three TTS voice samples. See `assets/v0.4-candidates/LICENSES.md` and `docs/DESIGN-v0.4.md`. These files are not used by v0.3.0.
+v0.4 ships **52 realistic animal cutouts** (`assets/animals/*.webp`, ~1.8 MB) generated with **Grok Imagine** (subscription OAuth, attributed “Created with Grok”) and **238 Russian voice lines** (`assets/voice/*.mp3`, voice **ara**, ~3.0 MB) pre-generated with xAI TTS via the same Grok subscription OAuth (never an API key). Raw generation files live in `assets/v0.4-candidates/` (not packed into the APK). See `assets/v0.4-candidates/LICENSES.md`, `tools/voice-lines.json` and `docs/DESIGN-v0.4.md`.

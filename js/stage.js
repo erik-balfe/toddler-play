@@ -6,6 +6,7 @@ import { animalSVG, ANIMAL_NAMES } from './art/animals.js';
 import { propSVG, SCENE_ICONS } from './art/props.js';
 import { audio } from './audio.js';
 import { store } from './storage.js';
+import { animalArt, photoIdFor } from './photos.js';
 
 const REDUCED = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ICON_BG = { farm: '#bfe8ff', forest: '#bfe8c8', ocean: '#3aa0e8', garden: '#a6e1ff', safari: '#ffd98a', jungle: '#bfe8b8', arctic: '#dff3ff', pond: '#9fe0c8', sky: '#9ad7ff', night: '#33406e' };
@@ -153,8 +154,9 @@ export const stage = {
     el.className = 'actor tap' + (o.baby ? ' baby' : ''); el.dataset.voice = name; el.dataset.taps = '0';
     el.style.width = el.style.height = s + 'px';
     el.style.setProperty('--blink', rnd(0, 6).toFixed(1) + 's');
-    el.innerHTML = `<div class="body"><div class="idle" style="--dur:${rnd(2.6, 4.4).toFixed(1)}s;--delay:${rnd(0, 3).toFixed(1)}s">${animalSVG(name)}</div></div>`;
-    if (name === 'fish') el.querySelector('svg').style.filter = hueFilter();
+    const photoId = photoIdFor(name);
+    el.innerHTML = `<div class="body"><div class="idle" style="--dur:${rnd(2.6, 4.4).toFixed(1)}s;--delay:${rnd(0, 3).toFixed(1)}s">${animalArt(name, { photoId })}</div></div>`;
+    if (name === 'fish' && el.querySelector('svg')) el.querySelector('svg').style.filter = hueFilter();
     const A = { el, body: el.firstChild, name, x, y, s, vx: 0, vy: 0, rot: 0, scl: 1, sq: 0, yo: 0, drag: null, tween: null, level: 0, lastTap: 0, baby: !!o.baby, parent: o.parent || null,
       float: sc._def.medium !== 'land' || FLOATERS.has(name), falling: false, sleeping: false, greetAt: 0, z: 0, trailAt: 0 };
     el._a = A; sc._actors.push(A);
@@ -326,9 +328,9 @@ export const stage = {
     audio.play('poof'); this.burst(A.x, A.y, 10, ['star', 'heart', 'sparkle']);
     A.level = 0; A.el.dataset.taps = '0';
     body.animate([{ transform: 'scale(1)' }, { transform: 'scale(0)' }], { duration: 220, fill: 'forwards' }).onfinish = () => {
-      idle.innerHTML = animalSVG(name);
+      idle.innerHTML = animalArt(name);
       A.name = name; A.el.dataset.voice = name; A.float = def.medium !== 'land' || FLOATERS.has(name);
-      if (name === 'fish') idle.querySelector('svg').style.filter = hueFilter();
+      if (name === 'fish') { const sv = idle.querySelector('svg'); if (sv) sv.style.filter = hueFilter(); }
       (body.getAnimations?.() || []).forEach((a) => a.cancel());
       body.animate([{ transform: 'scale(0) rotate(-20deg)' }, { transform: 'scale(1.2) rotate(6deg)', offset: 0.7 }, { transform: 'none' }], { duration: 420, easing: 'ease-out' });
       audio.warm([name]); setTimeout(() => audio.play(name), 200);
@@ -382,8 +384,8 @@ export const stage = {
     const s = g.s * vmin(), el = document.createElement('div');
     el.className = 'prop tap ephem'; el.dataset.voice = g.voice; el.dataset.prop = isAnimal ? kind : g.art;
     el.style.cssText = `left:${x - s / 2}px;top:${y - s * 0.9}px;width:${s}px;height:${s}px;z-index:${Math.round(y)}`;
-    el.innerHTML = `<div class="body"><div class="idle">${isAnimal ? animalSVG(g.voice) : propSVG(g.art)}</div></div>`;
-    if (g.hue) el.querySelector('svg').style.filter = hueFilter();
+    el.innerHTML = `<div class="body"><div class="idle">${isAnimal ? animalArt(g.voice) : propSVG(g.art)}</div></div>`;
+    if (g.hue) { const sv = el.querySelector('svg'); if (sv) sv.style.filter = hueFilter(); }
     this.add(sc, el); sc._ephem.push(el);
     if (sc._ephem.length > MAX_EPHEM) this.drop(sc._ephem.shift());
     el.querySelector('.body').animate?.([{ transform: 'scale(0)' }, { transform: 'scale(1.22)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 480, easing: 'cubic-bezier(.3,1.4,.5,1)' });
@@ -429,10 +431,10 @@ export const stage = {
     const el = document.createElement('div');
     el.className = 'drifter tap'; el.dataset.voice = spec.voice; el.dataset.kind = spec.art;
     el.style.cssText = `width:${s}px;height:${s}px`;
-    const art = spec.art.startsWith('animal:') ? animalSVG(spec.art.slice(7)) : propSVG(spec.art);
+    const art = spec.art.startsWith('animal:') ? animalArt(spec.art.slice(7)) : propSVG(spec.art);
     el.innerHTML = `<div class="body"><div class="idle" style="--dur:${rnd(2, 3).toFixed(1)}s;--delay:0s">${art}</div></div>`;
     const sv = el.querySelector('svg');
-    if (spec.hue) sv.style.filter = hueFilter();
+    if (spec.hue && sv) sv.style.filter = hueFilter();
     let dur = rnd(...spec.dur) * 1000; const kf = [];
     if (spec.type === 'rise') {
       const x = at ? at.x - s / 2 : rnd(0.08, 0.92) * W - s / 2, sw = spec.sway ? rnd(12, 40) : rnd(4, 14), y0 = at ? at.y - s / 2 : H + s;

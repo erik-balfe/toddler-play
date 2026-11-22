@@ -21,7 +21,7 @@ The web layer's parental gate is the only way out in both levels: **hold the loc
 ### 1. Install the APK
 
 1. On the phone, open the APK link (the tailnet link needs Tailscale on; the GitHub Release link needs a GitHub login with access to the private repo).
-2. Download `toddler-play-0.3.0.apk` and open it. Android asks to allow installs from this source (Chrome, Brave, Files): allow it for this one install.
+2. Download `toddler-play-0.4.0.apk` and open it. Android asks to allow installs from this source (Chrome, Brave, Files): allow it for this one install.
 3. Tap Install, then Open. Later releases are signed with the same key, so they install over the old one and keep settings.
 
 ### 2. Turn on screen pinning (Level 1, once)

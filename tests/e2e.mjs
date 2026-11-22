@@ -11,7 +11,7 @@ const SHOTS = process.env.SHOTS || '';
 let BASE = process.argv[2];
 let srv;
 if (!BASE) { // self-host the repo on a free port
-  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json' };
+  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
   srv = createServer(async (req, res) => { let p = new URL(req.url, 'http://x').pathname; if (p.endsWith('/')) p += 'index.html';
     try { const b = await readFile(join(ROOT, normalize(p))); res.writeHead(200, { 'Content-Type': TYPES[extname(p)] || 'application/octet-stream' }); res.end(b); } catch { res.writeHead(404); res.end(); } });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
@@ -25,7 +25,11 @@ const PHONE = { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isM
   userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' };
 const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}), headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
 
-async function open(opts = {}, { start = true, query = '?debug=1', native = false } = {}) {
+async function tapEl(page, T, id) {
+  const r = await page.evaluate((id) => { const b = document.getElementById(id).getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }, id);
+  await T.tap(r.x, r.y);
+}
+async function open(opts = {}, { start = true, query = '?debug=1', native = false, stayHub = false } = {}) {
   const ctx = await browser.newContext({ ...PHONE, locale: 'en-US', ...opts });
   if (native) await ctx.addInitScript(() => { window.__calls = []; window.AndroidKiosk = { exit() { window.__calls.push('exit'); }, onLock() { window.__calls.push('lock'); }, onUnlock() { window.__calls.push('unlock'); }, isDeviceOwner() { return true; }, clearDeviceOwner() { window.__calls.push('clearOwner'); } }; });
   const page = await ctx.newPage();
@@ -39,7 +43,12 @@ async function open(opts = {}, { start = true, query = '?debug=1', native = fals
     async up() { await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); },
     async tap(x, y, hold = 25) { await this.down([{ x, y }]); await sleep(hold); await this.up(); },
   };
-  if (start) { await T.tap(196, 426); await page.waitForFunction(() => document.body.dataset.locked === '1'); await sleep(300); }
+  if (start) {
+    await T.tap(196, 426); await page.waitForFunction(() => document.body.dataset.locked === '1');
+    await page.waitForSelector('#hub:not([hidden])');
+    if (!stayHub) { await tapEl(page, T, 'hub-play'); await page.waitForFunction(() => document.body.dataset.mode === 'play'); }
+    await sleep(300);
+  }
   return { ctx, page, T, errs, cdp };
 }
 const W = 393, H = 852;
@@ -512,7 +521,7 @@ const inView = (page, i) => page.evaluate((i) => { const r = window.__tp.stage.c
     const used = new Set();
     for (let i = 0; i < SCENES.length; i++) {
       const d = SCENES[i]; for (const n of [...d.pool, ...(d.extras || [])]) { used.add(n); if (!ANIMAL_NAMES.includes(n)) out.missingArt.push(n); }
-      st.jump(i); const acts = st.cur._actors; out.perScene.push([d.id, acts.length, acts.every((a) => a.el.querySelector('svg'))]);
+      st.jump(i); const acts = st.cur._actors; out.perScene.push([d.id, acts.length, acts.every((a) => a.el.querySelector('svg, img.cutout'))]);
       for (const k of [...d.spawnSky, ...d.spawnGround]) st.spawn(k, st.W * 0.5, st.H * 0.6);
     }
     for (const n of ANIMAL_NAMES) { const b = await audio.load(n); if (!b) out.noVoice.push(n); }
@@ -556,7 +565,7 @@ const inView = (page, i) => page.evaluate((i) => { const r = window.__tp.stage.c
   ok(names.length >= 36 && bad.length === 0, `${names.length} recordings: file exists, CC0, source+author listed in ASSETS.md, wired in voices.js (bad: ${bad.join(',') || 'none'})`);
   ok(total < 1024 * 1024, `all recordings together are small (${(total / 1024).toFixed(0)} KB)`);
   ok(Object.keys(SAMPLES).length === names.length, 'SAMPLES and SOURCES.json agree');
-  const sw = readFileSync(ROOT + 'sw.js', 'utf8'); ok(sw.includes('tp-v3') && names.every((n) => sw.includes(`"${n}"`)), 'service worker cache bumped and lists every recording');
+  const sw = readFileSync(ROOT + 'sw.js', 'utf8'); ok(sw.includes('tp-v4') && names.every((n) => sw.includes(`assets/sounds/${n}.mp3`)), 'service worker cache bumped and lists every recording');
 }
 
 // ---------------------------------------------------------------- 8. audio safety
@@ -590,10 +599,59 @@ const inView = (page, i) => page.evaluate((i) => { const r = window.__tp.stage.c
   await ctx.close();
 }
 
+// ---------------------------------------------------------------- v0.4 learning path
+{
+  const { page, T, errs, ctx } = await open({}, { stayHub: true });
+  ok(await page.evaluate(() => document.body.dataset.mode === 'hub' && !document.getElementById('hub').hidden), 'hub with two modes after start');
+  ok(await page.evaluate(() => !!document.getElementById('hub-play') && !!document.getElementById('hub-learn')), 'Play and Tasks buttons exist');
+  await tapEl(page, T, 'hub-learn');
+  await page.waitForFunction(() => document.body.dataset.mode === 'path');
+  const stones = await page.evaluate(() => document.querySelectorAll('#path-track .stone').length);
+  ok(stones >= 48, 'visible path has at least 48 stones (' + stones + ')');
+  ok(await page.evaluate(() => !document.getElementById('hud').hidden && !document.getElementById('hud-home').hidden), 'home button on the path');
+  // first stone is show-the-cat; tap it
+  const s0 = await page.evaluate(() => { const b = document.querySelector('#path-track .stone').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
+  await T.tap(s0.x, s0.y);
+  await page.waitForFunction(() => document.body.dataset.mode === 'task');
+  await sleep(600);
+  const cards = await page.evaluate(() => document.querySelectorAll('#task-stage .t-card').length);
+  ok(cards >= 2, 'show task deals at least 2 cards (' + cards + ')');
+  ok(await page.evaluate(() => !document.getElementById('hud-ear').hidden), 'ear replay button on a task');
+  // tap a wrong card if any, then the target
+  const ids = await page.evaluate(() => [...document.querySelectorAll('#task-stage .t-card')].map((el) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, target: !!el._target, id: el.dataset.id }; }));
+  const wrong = ids.find((c) => !c.target), right = ids.find((c) => c.target);
+  if (wrong) { await T.tap(wrong.x, wrong.y); await sleep(400); }
+  ok(right, 'a target card is present');
+  if (right) { await T.tap(right.x, right.y); await sleep(500); }
+  ok(errs.length === 0, 'no console errors in a show task: ' + errs.join(' | '));
+  await ctx.close();
+}
+{
+  // pet: find a pet stone and stroke it
+  const { page, T, errs, ctx } = await open({}, { stayHub: true });
+  await tapEl(page, T, 'hub-learn');
+  await page.waitForFunction(() => document.body.dataset.mode === 'path');
+  const hasPet = await page.evaluate(() => { const el = document.querySelector('#path-track .stone[data-fam="pet"]'); if (!el) return false; el.scrollIntoView({ block: 'center' }); el.click(); return true; });
+  ok(hasPet, 'a pet stone is on the path');
+  if (hasPet) {
+    await page.waitForFunction(() => document.body.dataset.mode === 'task');
+    await sleep(800);
+    const c = await page.evaluate(() => { const el = document.querySelector('#task-stage .t-card.wants-pet, #task-stage .t-card[data-kind="cat"], #task-stage .t-card'); if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height * 0.4, w: b.width }; });
+    if (c) {
+      await T.down([{ x: c.x - c.w * 0.25, y: c.y }]);
+      for (const t of [0.15, 0.4, 0.6, 0.85]) await T.move([{ x: c.x + c.w * (t - 0.5), y: c.y }]);
+      await T.up();
+      await sleep(400);
+    }
+  }
+  ok(errs.length === 0, 'no console errors in a pet task: ' + errs.join(' | '));
+  await ctx.close();
+}
+
 // ---------------------------------------------------------------- 9. offline PWA
 {
   const { page, ctx } = await open({}, { start: false });
-  await page.evaluate(() => navigator.serviceWorker.ready); await sleep(1500);
+  await page.evaluate(() => navigator.serviceWorker.ready); await sleep(8000);
   await page.reload(); await page.waitForSelector('#start.show'); await sleep(500);
   const ctrl = await page.evaluate(() => !!navigator.serviceWorker.controller);
   ok(ctrl, 'service worker controls the page');
